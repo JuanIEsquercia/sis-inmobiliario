@@ -16,7 +16,7 @@ async function main() {
   const { prisma } = await import("../src/lib/prisma");
   const { vincularCoincidentesEnLote } = await import("../src/lib/vinculacion-historial");
   const r = await vincularCoincidentesEnLote();
-  console.log(`Vinculadas: ${r.vinculadas} — conflictos: ${r.conflictos} — de dirección distinta, para revisar a mano: ${r.pendientes}`);
+  console.log(`Vinculadas: ${r.vinculadas} — de dirección distinta, para revisar a mano: ${r.pendientes}`);
   await prisma.$disconnect();
 }
 

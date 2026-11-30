@@ -155,12 +155,12 @@ export async function getPropiedadById(id: number) {
 
 // --- Vinculación del Historial con las fichas ----------------------------
 
-export type EstadoVinculo = "vinculada" | "para-vincular" | "conflicto" | "sin-ficha";
+export type EstadoVinculo = "vinculada" | "para-vincular" | "sin-ficha";
 
 // Cada unidad del Historial con su ficha: la ya vinculada, o la candidata
-// por código normalizado ("GARC1-359" = "359"). "conflicto": la ficha
-// candidata ya está vinculada a otra unidad (la misma propiedad cargada
-// dos veces en el Historial; se unifica desde la ficha del contrato).
+// por código normalizado ("GARC1-359" = "359"). Una ficha puede tener
+// varias unidades (loteos y desarrollos): `unidadesDeLaFicha` dice cuántas
+// tiene ya, como pista de que es un loteo o un edificio.
 export async function getVinculacionesHistorial() {
   const [unidades, fichas] = await withRetry(() =>
     Promise.all([
@@ -177,7 +177,7 @@ export async function getVinculacionesHistorial() {
       }),
       prisma.listing.findMany({
         where: { code: { not: null } },
-        select: { id: true, code: true, address: true, contentTitle: true, title: true, status: true, unit: { select: { id: true } } },
+        select: { id: true, code: true, address: true, contentTitle: true, title: true, status: true, propertyType: true, _count: { select: { units: true } } },
       }),
     ])
   );
@@ -188,18 +188,13 @@ export async function getVinculacionesHistorial() {
     .map((u) => {
       const codigo = normalizarCodigo(u.propertyCode);
       const ficha = u.listingId ? porId.get(u.listingId) ?? null : codigo ? porCodigo.get(codigo) ?? null : null;
-      const estado: EstadoVinculo = u.listingId
-        ? "vinculada"
-        : !ficha
-          ? "sin-ficha"
-          : ficha.unit && ficha.unit.id !== u.id
-            ? "conflicto"
-            : "para-vincular";
+      const estado: EstadoVinculo = u.listingId ? "vinculada" : !ficha ? "sin-ficha" : "para-vincular";
       return {
         unidad: u,
         codigo,
         ficha,
         estado,
+        unidadesDeLaFicha: ficha?._count.units ?? 0,
         coincidencia: compararDirecciones(u.address, ficha?.address ?? null),
       };
     })

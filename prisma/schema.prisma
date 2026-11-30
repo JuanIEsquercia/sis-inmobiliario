@@ -189,7 +189,10 @@ model Listing {
 
   // Fase 2 (backoffice): un Listing puede estar bajo gestión (Unit) y/o
   // haber resuelto pedidos de demanda, sin que Listing dependa de ellos.
-  unit           Unit?
+  // Unidades del Historial de esta propiedad. Varias cuando la ficha es un
+  // loteo o un desarrollo: cada lote o departamento vendido o alquilado es
+  // una unidad con su dirección exacta, todas bajo la misma ficha.
+  units          Unit[]
   matchedPedidos Pedido[]
 
   // --- Llave (L3: llaves y visitas). Sin keyLocation no se puede pedir
@@ -527,7 +530,10 @@ model Unit {
   propertyType String?
   notes        String? @db.Text
 
-  listingId Int?     @unique
+  // Ficha a la que pertenece. Ya no es única: un loteo o un desarrollo es
+  // UNA ficha con varias unidades (lotes, departamentos), cada una con su
+  // dirección exacta y sus contratos o ventas (decisión del 2026-11-30).
+  listingId Int?
   listing   Listing? @relation(fields: [listingId], references: [id])
 
   contracts  Contract[]
@@ -536,6 +542,8 @@ model Unit {
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  @@index([listingId])
 }
 
 // Padrón único de personas (propietarios, inquilinos, garantes). Es

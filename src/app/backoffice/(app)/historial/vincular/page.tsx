@@ -16,7 +16,6 @@ const COINCIDENCIA: Record<Coincidencia, { label: string; clase: string }> = {
 const ESTADO: Record<EstadoVinculo, string> = {
   vinculada: "Vinculada",
   "para-vincular": "Para vincular",
-  conflicto: "Ficha ya vinculada a otra",
   "sin-ficha": "Sin ficha con ese código",
 };
 
@@ -30,7 +29,7 @@ export default async function VincularHistorialPage() {
   const filas = await getVinculacionesHistorial();
   const cuenta = (e: EstadoVinculo) => filas.filter((f) => f.estado === e).length;
   const automaticas = filas.filter((f) => f.estado === "para-vincular" && f.coincidencia !== "distinta").length;
-  const orden: EstadoVinculo[] = ["para-vincular", "conflicto", "sin-ficha", "vinculada"];
+  const orden: EstadoVinculo[] = ["para-vincular", "sin-ficha", "vinculada"];
 
   return (
     <div className="max-w-6xl">
@@ -42,14 +41,17 @@ export default async function VincularHistorialPage() {
       </p>
       <p className="mb-4 text-sm text-muted">
         La dirección pasa a ser la de la ficha y la que tenía el Historial se guarda en sus notas (con el piso, la UF o la
-        manzana). Las de dirección distinta pueden ser un código mal cargado: se revisan una por una y se elige qué dirección
-        queda.
+        manzana). Las de dirección distinta se revisan una por una.
+      </p>
+      <p className="mb-4 rounded-lg border border-border bg-surface px-3 py-2 text-sm text-muted">
+        <b className="text-foreground">Loteos y desarrollos:</b> una misma ficha puede tener varias unidades (cada lote o
+        departamento vendido o alquilado). En esos casos la dirección del Historial es la de la unidad exacta (&quot;lote 1
+        manzana 3&quot;, &quot;9° B&quot;): vinculá conservando la del Historial.
       </p>
 
       <div className="mb-6 flex flex-wrap items-center gap-4 rounded-xl border border-border p-4 text-sm">
         <span>Vinculadas: <b>{cuenta("vinculada")}</b></span>
         <span>Para vincular: <b>{cuenta("para-vincular")}</b></span>
-        <span>Conflictos: <b>{cuenta("conflicto")}</b></span>
         <span>Sin ficha: <b>{cuenta("sin-ficha")}</b></span>
         {automaticas > 0 && (
           <ActionForm action={vincularCoincidentes} mensajeExito="Vinculadas las que coinciden" className="ml-auto">
@@ -77,7 +79,7 @@ export default async function VincularHistorialPage() {
                   </tr>
                 </thead>
                 <tbody>
-                  {grupo.map(({ unidad: u, ficha, coincidencia }) => (
+                  {grupo.map(({ unidad: u, ficha, coincidencia, unidadesDeLaFicha }) => (
                     <tr key={u.id} className="border-b border-border last:border-0 align-top">
                       <td className="px-3 py-2">
                         <Link href={`/backoffice/historial/${u.id}`} className="font-medium text-foreground hover:underline">{u.address}</Link>
@@ -91,7 +93,15 @@ export default async function VincularHistorialPage() {
                             <Link href={`/backoffice/propiedades/${ficha.id}`} className="font-medium text-foreground hover:underline">
                               {ficha.code} · {ficha.address ?? ficha.contentTitle ?? ficha.title}
                             </Link>
-                            <span className="mt-1 block"><EstadoPropiedadBadge estado={ficha.status} /></span>
+                            <span className="mt-1 flex flex-wrap items-center gap-2">
+                              <EstadoPropiedadBadge estado={ficha.status} />
+                              <span className="text-xs text-muted">{ficha.propertyType}</span>
+                              {unidadesDeLaFicha > (estado === "vinculada" ? 1 : 0) && (
+                                <span className="text-xs text-muted">
+                                  · ya tiene {estado === "vinculada" ? unidadesDeLaFicha - 1 : unidadesDeLaFicha} unidad(es) más
+                                </span>
+                              )}
+                            </span>
                           </>
                         ) : (
                           <span className="text-muted">—</span>
@@ -103,16 +113,16 @@ export default async function VincularHistorialPage() {
                       <td className="px-3 py-2 text-right">
                         {estado === "para-vincular" && ficha && (
                           <div className="flex flex-col items-end gap-1.5">
+                            {coincidencia === "distinta" && (
+                              <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, false)} mensajeExito="Vinculada">
+                                <SubmitButton className={botonChico}>Vincular conservando la del Historial (unidad exacta)</SubmitButton>
+                              </ActionForm>
+                            )}
                             <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, true)} mensajeExito="Vinculada">
                               <SubmitButton className={botonChico}>
                                 {coincidencia === "distinta" ? "Vincular con la dirección de la ficha" : "Vincular"}
                               </SubmitButton>
                             </ActionForm>
-                            {coincidencia === "distinta" && (
-                              <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, false)} mensajeExito="Vinculada">
-                                <SubmitButton className={botonChico}>Vincular y conservar la del Historial</SubmitButton>
-                              </ActionForm>
-                            )}
                           </div>
                         )}
                         {estado === "vinculada" && (

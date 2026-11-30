@@ -219,9 +219,10 @@ export default async function PropiedadPage({ params }: PageProps) {
       </section>
 
       <section className="mt-8">
-        <h2 className="mb-1 text-base font-semibold text-foreground">Operaciones en el Historial</h2>
+        <h2 className="mb-1 text-base font-semibold text-foreground">Unidades y operaciones en el Historial</h2>
         <p className="mb-3 text-xs text-muted">
-          Contratos, ventas y tasaciones cargados con este código (incluye códigos como &quot;GARC1-{p.code}&quot;).
+          Contratos, ventas y tasaciones de esta propiedad: las unidades vinculadas a la ficha (en un loteo o un desarrollo,
+          una por lote o departamento) y las cargadas con su código (incluye &quot;GARC1-{p.code}&quot;).
         </p>
         {historial.length === 0 ? (
           <p className="text-sm text-muted">No hay operaciones cargadas con este código.</p>

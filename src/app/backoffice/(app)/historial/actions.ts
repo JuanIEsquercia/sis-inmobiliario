@@ -66,10 +66,7 @@ function revalidarHistorial() {
 
 export const vincularUnidad = conAviso(async function vincularUnidad(unitId: number, listingId: number, usarDireccionFicha: boolean) {
   await requirePermission("historial.editar");
-  const r = await withRetry(() => vincularUnidadConFicha(unitId, listingId, usarDireccionFicha));
-  if (r === "conflicto") {
-    throw new Error("Esa ficha ya está vinculada a otra propiedad del Historial. Si son la misma, unificalas desde la ficha del contrato.");
-  }
+  await withRetry(() => vincularUnidadConFicha(unitId, listingId, usarDireccionFicha));
   revalidarHistorial();
 });
 
