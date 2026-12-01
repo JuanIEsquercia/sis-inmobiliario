@@ -90,6 +90,8 @@ export function ShareButton({ url, message }: ShareButtonProps) {
       <button
         type="button"
         onClick={compartir}
+        // Métricas: cuenta la intención de compartir (ver MetricasSitio).
+        data-evento="compartir"
         aria-haspopup="menu"
         aria-expanded={open}
         className="inline-flex w-full items-center justify-center gap-2 rounded-xl border border-border bg-surface px-5 py-3 text-sm font-semibold text-foreground transition-colors hover:border-accent hover:text-accent cursor-pointer"

@@ -1,6 +1,7 @@
 import { Header } from "@/components/Header";
 import { Footer } from "@/components/Footer";
 import { CrmChatButton } from "@/components/CrmChatButton";
+import { MetricasSitio } from "@/components/MetricasSitio";
 import { organizationJsonLd, websiteJsonLd, jsonLdScript } from "@/lib/structured-data";
 
 export default function SiteLayout({ children }: { children: React.ReactNode }) {
@@ -17,6 +18,8 @@ export default function SiteLayout({ children }: { children: React.ReactNode }) 
       <main className="flex-1">{children}</main>
       <Footer />
       <CrmChatButton />
+      {/* Medición anónima, sin cookies (docs/plan-metricas.md). */}
+      <MetricasSitio />
     </div>
   );
 }

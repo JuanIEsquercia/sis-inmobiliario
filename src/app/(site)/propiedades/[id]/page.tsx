@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Gallery } from "@/components/Gallery";
 import { ShareButton } from "@/components/ShareButton";
+import { RegistrarVistaFicha } from "@/components/MetricasSitio";
 import { resolveListingParam, type ListingDetail } from "@/lib/listings";
 import { formatArea, formatDate, formatPrice, operationLabel, publicAddress } from "@/lib/format";
 import { visiblePropertyImages } from "@/lib/property-images";
@@ -219,7 +220,10 @@ function PropertyDetail({ listing }: { listing: ListingDetail }) {
   ]);
 
   return (
-    <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-8">
+    // data-evento-propiedad: los clics medidos adentro (WhatsApp,
+    // compartir) quedan asociados a esta propiedad (ver MetricasSitio).
+    <div data-evento-propiedad={listing.id} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-8">
+      <RegistrarVistaFicha listingId={listing.id} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(structuredListing) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(structuredBreadcrumb) }} />
 
@@ -516,6 +520,7 @@ function PropertyDetail({ listing }: { listing: ListingDetail }) {
               {/* Botón WhatsApp */}
               <a
                 href={toWhatsAppLink(AGENCY_PHONE, whatsappMessage)}
+                data-evento="whatsapp"
                 target="_blank"
                 rel="noreferrer"
                 className="group flex w-full items-center justify-center gap-2.5 rounded-2xl bg-emerald-600 px-5 py-3.5 text-sm font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 hover:scale-[1.01] active:scale-[0.99] transition-all cursor-pointer"
