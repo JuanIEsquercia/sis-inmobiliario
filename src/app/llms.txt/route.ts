@@ -1,5 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
+import { LISTING_ORDER } from "@/lib/listings";
 import { formatPrice, operationLabel } from "@/lib/format";
 import { SITE_NAME, SITE_URL, BUSINESS, absoluteUrl } from "@/lib/seo";
 import { listingPath } from "@/lib/structured-data";
@@ -65,7 +66,7 @@ export async function GET() {
         // "No publicar precio": formatPrice muestra "Consultar precio".
         hidePrice: true,
       },
-      orderBy: { sourceUpdatedAt: "desc" },
+      orderBy: LISTING_ORDER,
     })
   );
 
