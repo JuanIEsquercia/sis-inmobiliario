@@ -105,6 +105,26 @@ const listingCardSelect = {
 
 export type ListingCard = Prisma.ListingGetPayload<{ select: typeof listingCardSelect }>;
 
+// Orden de los listados públicos: lo más reciente primero y, ante
+// empate, por id.
+//
+// El desempate NO es cosmético. Con orden solo por sourceUpdatedAt,
+// todas las propiedades con la misma fecha (la importación de la
+// planilla de Adinco cargó la fecha de alta, que se repite mucho) o sin
+// fecha quedan empatadas, y Postgres no garantiza en qué orden devuelve
+// los empates: cada consulta puede traerlos distinto. Con paginación por
+// OFFSET eso hacía que una propiedad apareciera en la página 1 y otra
+// vez en la 2, y que otra no apareciera en ninguna (reportado en
+// /propiedades?operacion=For+Rent&tipo=Departamento). Con id como último
+// criterio el orden es total y cada página es siempre la misma.
+//
+// nulls: "last" — sin esto, en un orden descendente Postgres pone
+// primero las que no tienen fecha.
+export const LISTING_ORDER: Prisma.ListingOrderByWithRelationInput[] = [
+  { sourceUpdatedAt: { sort: "desc", nulls: "last" } },
+  { id: "desc" },
+];
+
 export async function getListings(filters: ListingFilters) {
   const where = buildWhere(filters);
   const page = Math.max(1, filters.page ?? 1);
@@ -115,7 +135,7 @@ export async function getListings(filters: ListingFilters) {
       prisma.listing.findMany({
         where,
         select: listingCardSelect,
-        orderBy: { sourceUpdatedAt: "desc" },
+        orderBy: LISTING_ORDER,
         skip: (page - 1) * PAGE_SIZE,
         take: PAGE_SIZE,
       }),
@@ -136,7 +156,7 @@ export async function getFeaturedListings(take = 6) {
     prisma.listing.findMany({
       where: { isActive: true },
       select: listingCardSelect,
-      orderBy: { sourceUpdatedAt: "desc" },
+      orderBy: LISTING_ORDER,
       take,
     })
   );

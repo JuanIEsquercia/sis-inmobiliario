@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
+import { LISTING_ORDER } from "@/lib/listings";
 import { SITE_URL } from "@/lib/seo";
 
 // Dinámico a propósito — se regenera en cada request (Next lo cachea
@@ -11,7 +12,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     prisma.listing.findMany({
       where: { isActive: true },
       select: { code: true, sourceUpdatedAt: true },
-      orderBy: { sourceUpdatedAt: "desc" },
+      orderBy: LISTING_ORDER,
     })
   );
 
