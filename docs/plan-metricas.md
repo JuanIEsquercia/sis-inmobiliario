@@ -1,6 +1,30 @@
 # Plan del tablero de métricas del sitio
 
-_Plan armado el 2026-11-30 en una sesión de Claude Code en la nube. Estado: propuesta, nada implementado todavía. Versión web: https://claude.ai/artifact/VcpqJRyKtGgHhFHtGRiKb4_
+_Plan armado el 2026-11-30 en una sesión de Claude Code en la nube. Versión web: https://claude.ai/artifact/VcpqJRyKtGgHhFHtGRiKb4_
+
+## Estado (2026-11-30)
+
+**Código hecho y probado en el entorno local** (rama `metricas-sitio`). La migración `prisma/migrations/20261130120000_site_events` está aplicada en la base local y **pendiente en producción**.
+
+Cambios respecto del plan original:
+
+- **Evento `VISITA` nuevo:** uno por pestaña, al entrar al sitio. Lleva el origen del tráfico y el dispositivo, y es lo que cuentan las tarjetas de visitas y de origen. Sin él, quien entraba a la portada y se iba no quedaba registrado.
+- **El origen se calcula una sola vez**, al entrar, y viaja con cada evento de esa visita. Después de navegar adentro del sitio, la procedencia ya sería el propio sitio.
+- **Fichas y búsquedas se cuentan una vez por visita:** volver atrás o pasar de página no suma de nuevo.
+- **WhatsApp:** `CrmChatButton` es el chat de Kommo, no un botón de WhatsApp, y no se puede medir porque es un script externo. Se miden los enlaces de WhatsApp de la ficha, del pie de página y de `/equipo`, marcados con `data-evento="whatsapp"`.
+- **Acceso:** permiso nuevo `metricas.ver`, en vez de `requireAdmin`. El administrador lo tiene automáticamente, porque los permisos de ADMIN se calculan en memoria, y se le puede dar a otro usuario desde Usuarios. No hace falta tocar datos en la base.
+- **No se registra:** bots y previsualizadores de links, pedidos desde otros sitios, navegadores con "no rastrear", ni a quien tenga abierta una sesión del backoffice en ese navegador.
+- **Dispositivo y sistema:** el dispositivo distingue celular, tablet y computadora, y una columna nueva, `os`, guarda Android, iOS, Windows, Mac o Linux. El tablero muestra visitas, clics a WhatsApp, formularios y la tasa de consulta para cada uno. Como sale del user-agent, el iPad con Safari cuenta como computadora (se presenta como una Mac).
+- **Pedidos del formulario:** la tarjeta lee la tabla `Pedido` (los que tienen `creadoPorId` vacío). El evento `CONTACTO` solo se usa para la tasa de visitas que consultan.
+
+Archivos: `src/lib/eventos.ts` (reglas puras), `src/lib/eventos-cliente.ts` (envío), `src/components/MetricasSitio.tsx`, `src/app/api/eventos/route.ts`, `src/lib/metricas.ts` y `src/lib/metricas-periodo.ts` (consultas), `src/app/backoffice/(app)/metricas/page.tsx`. Las pruebas están en `scripts/tests/reglas.test.ts`.
+
+**Orden para producción:**
+
+1. Respaldo: `npm run respaldo:base`.
+2. `npx prisma migrate status`: tiene que figurar `20261130120000_site_events` como pendiente.
+3. `npx prisma migrate deploy`.
+4. Recién después, mergear y desplegar el código. Si el código llega antes que la tabla, el sitio público no se rompe (los eventos se descartan en silencio), pero `/backoffice/metricas` da error hasta que exista la tabla.
 
 El sitio va a registrar en nuestra propia base, sin cookies ni datos personales, qué se busca, qué propiedades se miran y consultan, y de dónde llega cada visita. El dueño lo ve en un tablero nuevo del backoffice. Primero hay que crear una tabla en la base desde Antigravity; después se suma el código.
 

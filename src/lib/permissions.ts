@@ -165,6 +165,17 @@ export const PERMISSION_TREE: PermissionGroup[] = [
     ],
   },
   {
+    key: "metricas",
+    label: "Métricas del sitio",
+    children: [
+      // Qué se busca, qué propiedades se miran y de dónde llegan las
+      // visitas (docs/plan-metricas.md). Es información del negocio: por
+      // default solo la ve el administrador (ADMIN tiene todo el
+      // catálogo); a un agente se le da a mano si hace falta.
+      { key: "metricas.ver", label: "Ver el tablero de métricas del sitio (búsquedas, vistas y tráfico)" },
+    ],
+  },
+  {
     key: "sitio",
     label: "Sitio público",
     children: [

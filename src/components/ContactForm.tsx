@@ -3,6 +3,7 @@
 import { useActionState } from "react";
 import { PROPERTY_TYPES } from "@/lib/property-types";
 import { crearPedidoPublico } from "@/app/(site)/actions";
+import { registrarEvento } from "@/lib/eventos-cliente";
 
 interface ContactFormState {
   ok: boolean;
@@ -17,7 +18,12 @@ const initialState: ContactFormState = { ok: false };
 // crearPedidoPublico) y por eso queda con creadoPorId null.
 export function ContactForm() {
   const [state, formAction, pending] = useActionState(
-    async (_prev: ContactFormState, formData: FormData) => crearPedidoPublico(formData),
+    async (_prev: ContactFormState, formData: FormData) => {
+      const resultado = await crearPedidoPublico(formData);
+      // Métricas: solo los pedidos que entraron de verdad.
+      if (resultado.ok) registrarEvento("CONTACTO");
+      return resultado;
+    },
     initialState
   );
 

@@ -8,6 +8,8 @@ import { clasificarCaracteristicas } from "../../src/lib/property-features";
 import * as P from "../../src/lib/planilla-adinco";
 import { compararDirecciones } from "../../src/lib/vinculacion";
 import { publicAddress } from "../../src/lib/format";
+import * as E from "../../src/lib/eventos";
+import * as M from "../../src/lib/metricas-periodo";
 
 let n = 0;
 const t = (nombre: string, fn: () => void) => { fn(); n++; console.log("OK ", nombre); };
@@ -124,5 +126,107 @@ t("vinculación: comparar direcciones del Historial con la ficha", () => {
   assert.equal(compararDirecciones("lavalle 1202", "Mendoza Esquina Lavalle"), "parecida");
   assert.equal(compararDirecciones("Bonaire - amoblado", "Belgrano 1468"), "distinta");
   assert.equal(compararDirecciones(null, "Belgrano 1468"), "distinta");
+});
+
+// --- Métricas del sitio (src/lib/eventos.ts, src/lib/metricas.ts) ---
+const origen = (ref: string | null, utm?: string) =>
+  E.clasificarOrigen({ referrerHost: E.hostDeReferrer(ref), utmSource: utm, hostPropio: "garciapropiedades.com.ar" });
+t("origen: buscadores", () => {
+  assert.equal(origen("https://www.google.com/"), "google");
+  assert.equal(origen("https://www.google.com.ar/"), "google");
+  assert.equal(origen("https://www.bing.com/search?q=x"), "bing");
+  assert.equal(origen("https://duckduckgo.com/"), "otro-buscador");
+});
+t("origen: IA antes que su buscador", () => {
+  assert.equal(origen("https://gemini.google.com/app"), "gemini");
+  assert.equal(origen("https://copilot.microsoft.com/"), "copilot");
+  assert.equal(origen("https://chatgpt.com/"), "chatgpt");
+  assert.equal(origen("https://www.perplexity.ai/search"), "perplexity");
+  assert.equal(origen("https://claude.ai/chat/1"), "claude");
+});
+t("origen: utm manda sobre la procedencia", () => {
+  assert.equal(origen(null, "chatgpt.com"), "chatgpt");
+  assert.equal(origen("https://www.google.com/", "ig"), "instagram");
+  assert.equal(origen(null, "campania-rara"), "otro");
+});
+t("origen: redes, directo y otros", () => {
+  assert.equal(origen("https://l.instagram.com/"), "instagram");
+  assert.equal(origen("https://m.facebook.com/"), "facebook");
+  assert.equal(origen(null), "directo");
+  assert.equal(origen("https://www.garciapropiedades.com.ar/propiedades"), "directo");
+  assert.equal(origen("https://zonaprop.com.ar/"), "otro");
+  assert.equal(origen("android-app://com.google.android.gm"), "directo");
+  assert.equal(E.hostDeReferrer("no es url"), null);
+});
+t("dispositivo", () => {
+  assert.equal(E.detectarDispositivo("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"), "mobile");
+  assert.equal(E.detectarDispositivo("Mozilla/5.0 (Linux; Android 14; SM-A146M) Chrome/120 Mobile Safari/537.36"), "mobile");
+  assert.equal(E.detectarDispositivo("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120 Safari/537.36"), "desktop");
+  assert.equal(E.detectarDispositivo("Mozilla/5.0 (Linux; Android 13; SM-X200) AppleWebKit/537.36 Chrome/120 Safari/537.36"), "tablet");
+  assert.equal(E.detectarDispositivo("Mozilla/5.0 (iPad; CPU OS 12_0 like Mac OS X) Mobile/15E148"), "tablet");
+  assert.equal(E.detectarDispositivo(null), "desktop");
+});
+t("sistema", () => {
+  assert.equal(E.detectarSistema("Mozilla/5.0 (Linux; Android 14; SM-A146M) Chrome/120 Mobile Safari/537.36"), "android");
+  assert.equal(E.detectarSistema("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Mobile/15E148"), "ios");
+  assert.equal(E.detectarSistema("Mozilla/5.0 (Windows NT 10.0; Win64; x64) Chrome/120"), "windows");
+  assert.equal(E.detectarSistema("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605.1.15"), "macos");
+  assert.equal(E.detectarSistema("Mozilla/5.0 (X11; Linux x86_64) Firefox/120.0"), "linux");
+  assert.equal(E.detectarSistema(null), "otro");
+});
+t("bots", () => {
+  assert.ok(E.esBot("Mozilla/5.0 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)"));
+  assert.ok(E.esBot("facebookexternalhit/1.1"));
+  assert.ok(E.esBot("WhatsApp/2.23.20.0"));
+  assert.ok(E.esBot("Mozilla/5.0 HeadlessChrome/120.0"));
+  assert.ok(E.esBot(null));
+  assert.ok(E.esBot("curl/8.4.0"));
+  assert.ok(!E.esBot("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"));
+  assert.ok(!E.esBot("Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) Instagram 300.0"));
+});
+t("filtros: solo los conocidos y con valor", () => {
+  assert.deepEqual(E.limpiarFiltros({ operacion: "For Sale", tipo: "", page: "2", utm_source: "x", calle: "  Junín " }), {
+    operacion: "For Sale",
+    calle: "Junín",
+  });
+  assert.equal(E.limpiarFiltros({ page: "3" }), null);
+  assert.equal(E.limpiarFiltros({ aptoCredito: "false" }), null);
+  assert.equal(E.limpiarFiltros(null), null);
+  assert.equal(E.limpiarFiltros({ calle: "x".repeat(500) })!.calle!.length, 80);
+});
+t("clave de búsqueda estable", () =>
+  assert.equal(E.claveBusqueda({ tipo: "Casa", operacion: "For Rent" }), E.claveBusqueda({ operacion: "For Rent", tipo: "Casa" })));
+t("validar evento", () => {
+  const base = { v: "123e4567-e89b-12d3-a456-426614174000", p: "/propiedades" };
+  assert.equal(E.validarEvento({ ...base, t: "VISITA", r: "https://www.google.com/x?q=1" })?.referrerHost, "google.com");
+  assert.equal(E.validarEvento({ ...base, t: "BORRAR_TODO" }), null);
+  assert.equal(E.validarEvento({ ...base, t: "VISITA", v: "corto" }), null);
+  assert.equal(E.validarEvento({ ...base, t: "VISITA", p: "https://otro.com" }), null);
+  assert.equal(E.validarEvento({ ...base, t: "VISITA", p: "//otro.com" }), null);
+  assert.equal(E.validarEvento({ ...base, t: "VISTA_FICHA" }), null, "ficha sin propiedad");
+  assert.equal(E.validarEvento({ ...base, t: "VISTA_FICHA", l: "12" }), null, "id no numérico");
+  assert.equal(E.validarEvento({ ...base, t: "VISTA_FICHA", l: 12 })?.listingId, 12);
+  assert.equal(E.validarEvento({ ...base, t: "BUSQUEDA", f: { page: "2" } }), null, "búsqueda sin filtros");
+  const b = E.validarEvento({ ...base, t: "BUSQUEDA", f: { tipo: "Casa" }, n: 0 });
+  assert.deepEqual(b?.filtros, { tipo: "Casa" });
+  assert.equal(b?.resultados, 0);
+  assert.equal(E.validarEvento({ ...base, t: "CLIC_WHATSAPP", n: 5 })?.resultados, null, "resultados solo en búsquedas");
+});
+t("período: últimos 7 días en hora argentina", () => {
+  const p = M.resolverPeriodo("7", new Date("2026-11-30T02:00:00Z")); // 29/11 23:00 en Argentina
+  assert.equal(p.dias.length, 7);
+  assert.equal(p.dias.at(-1), "2026-11-29");
+  assert.equal(p.desde.toISOString(), "2026-11-23T03:00:00.000Z");
+  assert.equal(p.hasta.toISOString(), "2026-11-30T03:00:00.000Z");
+});
+t("período: mes puntual y valor inválido", () => {
+  const p = M.resolverPeriodo("2026-10", new Date("2026-11-30T12:00:00Z"));
+  assert.equal(p.dias.length, 31);
+  assert.equal(p.desde.toISOString(), "2026-10-01T03:00:00.000Z");
+  assert.equal(p.hasta.toISOString(), "2026-11-01T03:00:00.000Z");
+  const dic = M.resolverPeriodo("2026-12", new Date("2026-12-05T12:00:00Z"));
+  assert.equal(dic.dias.length, 5, "el mes en curso llega hasta hoy");
+  assert.equal(dic.hasta.toISOString(), "2027-01-01T03:00:00.000Z");
+  assert.equal(M.resolverPeriodo("cualquier cosa").clave, "30");
 });
 console.log(`\n${n} pruebas OK`);

@@ -203,6 +203,9 @@ model Listing {
   keyNotes           String?      @db.Text // indicaciones de acceso (portero, alarma)
   visits             Visit[]
 
+  // Eventos anónimos del sitio público (tablero de métricas).
+  siteEvents SiteEvent[]
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -1663,4 +1666,37 @@ model CreditCheck {
   // del listado agrupado.
   @@index([cuit, consultedAt])
   @@index([consultedById])
+}
+
+// --- Métricas del sitio (docs/plan-metricas.md) ---
+// Eventos anónimos del sitio público para el tablero de métricas.
+// Sin cookies, sin IP, sin datos personales: visitId es un número al
+// azar que vive solo en la pestaña del navegador (sessionStorage).
+enum SiteEventType {
+  VISITA // una por pestaña, al entrar al sitio: de dónde llegó
+  BUSQUEDA
+  VISTA_FICHA
+  CLIC_WHATSAPP
+  COMPARTIR
+  CONTACTO
+}
+
+model SiteEvent {
+  id           BigInt        @id @default(autoincrement())
+  type         SiteEventType
+  listingId    Int?
+  listing      Listing?      @relation(fields: [listingId], references: [id], onDelete: SetNull)
+  filters      Json? // filtros de la búsqueda (solo BUSQUEDA)
+  resultsCount Int? // resultados que vio (solo BUSQUEDA)
+  path         String        @db.VarChar(300)
+  origin       String        @db.VarChar(30) // google, chatgpt, instagram, directo...
+  referrerHost String?       @db.VarChar(200)
+  device       String        @db.VarChar(10) // mobile | tablet | desktop
+  os           String?       @db.VarChar(10) // android | ios | windows | macos | linux | otro
+  visitId      String        @db.VarChar(40)
+  createdAt    DateTime      @default(now())
+
+  @@index([type, createdAt])
+  @@index([listingId, createdAt])
+  @@index([visitId])
 }

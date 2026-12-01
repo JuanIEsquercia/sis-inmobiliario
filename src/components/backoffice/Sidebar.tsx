@@ -79,6 +79,11 @@ const icons: Record<string, (className: string) => React.ReactNode> = {
       <path strokeLinecap="round" strokeLinejoin="round" d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Zm0 0v6M9.75 21h4.5M3 18c0-3.3 5-4 9-4s9 .7 9 4" />
     </svg>
   ),
+  "/backoffice/metricas": (className) => (
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className}>
+      <path strokeLinecap="round" strokeLinejoin="round" d="M3 3v18h18M7 16v-4M12 16V8M17 16v-7" />
+    </svg>
+  ),
   "/backoffice/sitio": (className) => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className}>
       <circle cx="12" cy="12" r="9" />
