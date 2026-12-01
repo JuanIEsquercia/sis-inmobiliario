@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { FilterBar } from "@/components/FilterBar";
 import { PropertyCard } from "@/components/PropertyCard";
+import { RegistrarBusqueda } from "@/components/MetricasSitio";
+import { limpiarFiltros } from "@/lib/eventos";
 import { getFilterOptions, getListings } from "@/lib/listings";
 import { operationLabel } from "@/lib/format";
 import { breadcrumbJsonLd, jsonLdScript, listingItemListJsonLd } from "@/lib/structured-data";
@@ -146,6 +148,9 @@ export default async function PropiedadesPage({ searchParams }: PageProps) {
           ),
         }}
       />
+      {/* Métricas: qué se buscó y cuántos resultados vio (sin filtros no
+          es una búsqueda y no se registra). */}
+      <RegistrarBusqueda filtros={limpiarFiltros(sp)} resultados={total} />
       <h1 className="mb-6 text-2xl font-semibold tracking-tight text-foreground">{heading}</h1>
 
       <div className="mb-8">

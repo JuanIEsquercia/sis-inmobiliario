@@ -53,6 +53,7 @@ export default async function EquipoPage() {
                     person.phone,
                     `Hola${person.firstName ? ` ${person.firstName}` : ""}, te escribo desde la web de García Propiedades.`
                   )}
+                  data-evento="whatsapp"
                   target="_blank"
                   rel="noreferrer"
                   className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-accent hover:underline"

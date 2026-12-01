@@ -37,6 +37,7 @@ export function Footer() {
               <li>
                 <a
                   href={toWhatsAppLink(AGENCY_PHONE, "Hola, te escribo desde la web de García Propiedades.")}
+                  data-evento="whatsapp"
                   target="_blank"
                   rel="noreferrer"
                   className="hover:text-accent transition-colors"
