@@ -26,6 +26,7 @@ export function UnitPicker({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<UnitOption[]>([]);
   const [showNew, setShowNew] = useState(false);
+  const [esUnidad, setEsUnidad] = useState(false);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Se prende cuando el navegador frenó el envío por falta de unidad
@@ -165,9 +166,30 @@ export function UnitPicker({
         <div className="flex flex-col gap-4 pt-1">
           <div className="flex flex-col gap-3.5 w-full">
             <div className="flex flex-col gap-1 w-full">
-              <label className="text-xs font-semibold text-foreground/80">Código Adinco *</label>
-              <input name="unit.propertyCode" placeholder="Ej. PROP-1234" required className="field w-full" />
+              <label className="text-xs font-semibold text-foreground/80">
+                {esUnidad ? "Código del loteo o edificio *" : "Código de propiedad *"}
+              </label>
+              <input name="unit.propertyCode" placeholder="Ej. 359" required className="field w-full" />
             </div>
+            {/* Loteos y desarrollos: la operación es sobre un lote o un
+                departamento, no sobre la propiedad entera. Queda con código
+                "4/Lote 2 Mz 3" y se vincula sola a la ficha 4. */}
+            <label className="flex items-start gap-2 text-xs text-foreground/80 cursor-pointer">
+              <input
+                type="checkbox"
+                name="unit.esUnidad"
+                checked={esUnidad}
+                onChange={(e) => setEsUnidad(e.target.checked)}
+                className="mt-0.5"
+              />
+              <span>Es un lote o departamento dentro de esa propiedad (loteo, edificio)</span>
+            </label>
+            {esUnidad && (
+              <div className="flex flex-col gap-1 w-full">
+                <label className="text-xs font-semibold text-foreground/80">Lote o departamento *</label>
+                <input name="unit.unidad" placeholder="Ej. Lote 2 Mz 3, 9° B" required className="field w-full" />
+              </div>
+            )}
             <div className="flex flex-col gap-1 w-full">
               <label className="text-xs font-semibold text-foreground/80">Tipo de propiedad</label>
               <select name="unit.propertyType" defaultValue="" className="field w-full">

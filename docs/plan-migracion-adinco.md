@@ -229,13 +229,13 @@ Se trabaja primero en un **entorno local** (Supabase en Docker, ver `docs/entorn
 - La ventana "todo Vigente" y el corte se pasan al fin de semana del 5-6/12 (no se pudo el 28/11).
 - Portales (L4): baja prioridad. Traen menos del 15% de los clientes; primero que el sistema funcione solo, después se ve.
 - **Loteos y desarrollos:** una ficha puede tener varias unidades del Historial (cada lote o departamento vendido o alquilado, con su dirección exacta). Migración `20261130100000_unit_varias_por_ficha` (cambia el índice único de `Unit.listingId` por uno común; no toca datos). La vinculación ya no marca "conflicto" y, en las de dirección distinta, ofrece primero conservar la dirección del Historial (la unidad exacta).
+- **Operaciones sobre un lote o departamento (01/12):** al crear la unidad desde el selector (ventas, contratos, tasaciones), el checkbox "Es un lote o departamento dentro de esa propiedad" pide la unidad ("Lote 2 Mz 3", "9° B"). El código queda `4/Lote 2 Mz 3` (único, y `normalizarCodigo` lo lleva a la 4) y la unidad se vincula sola a la ficha. La vinculación no le pisa ese código.
 - Estado de producción al 30/11: 368 fichas (Adinco publicó la 393), 156 publicadas, direcciones exactas intactas después de 3 syncs, y una alquilada que volvió a vigente se republicó sola.
 
 ### Pendientes para la ventana del 5-6/12
 - Construir: script de corte (todas las fichas a propias), imagen para compartir (OG) con nuestra foto, apagar el cron de `vercel.json` y `/api/sync`, verificar que la primera alta propia sea la 394.
 - Aplicar en producción la migración de loteos y desarrollos.
 - Revisar a mano las 4 vinculaciones pendientes (4, 154, 162, 383).
-- Revisar la carga de ventas y contratos de un loteo o desarrollo: hoy, al cargar un segundo lote, el buscador de propiedades encuentra la unidad del primer lote por el código del loteo y se podría reutilizar por error. Hay que definir cómo se identifica cada lote o departamento (por ejemplo, "4-L2M3").
 
 ### Después del corte (pedido el 2026-11-26)
 - Panel de datos del sitio: clics en cada propiedad, cuántas veces se compartió cada una y qué se busca (filtros y textos de búsqueda). El sitio hoy no tiene Vercel Web Analytics activado, así que tampoco hay datos de tráfico.

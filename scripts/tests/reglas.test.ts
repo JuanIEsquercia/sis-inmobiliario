@@ -3,7 +3,7 @@
 // Uso: npm test
 import assert from "node:assert/strict";
 import * as R from "../../src/lib/visit-rules";
-import { normalizarCodigo, codigoMaximo } from "../../src/lib/property-codes";
+import { normalizarCodigo, codigoMaximo, codigoDeUnidad, unidadDelCodigo } from "../../src/lib/property-codes";
 import { clasificarCaracteristicas } from "../../src/lib/property-features";
 import * as P from "../../src/lib/planilla-adinco";
 import { compararDirecciones } from "../../src/lib/vinculacion";
@@ -46,6 +46,15 @@ t("normalizar código", () => {
   assert.equal(normalizarCodigo("garc1-0359"), "359");
   assert.equal(normalizarCodigo(" 42 "), "42");
   assert.equal(normalizarCodigo("sin código"), null);
+  assert.equal(normalizarCodigo("4/Lote 2 Mz 3"), "4");
+  assert.equal(normalizarCodigo("GARC1-120/9° B"), "120");
+});
+t("código de lote o departamento", () => {
+  assert.equal(codigoDeUnidad("GARC1-4", "  Lote 2   Mz 3 "), "4/Lote 2 Mz 3");
+  assert.equal(codigoDeUnidad("120", "9° B / cochera"), "120/9° B - cochera");
+  assert.equal(unidadDelCodigo("4/Lote 2 Mz 3"), "Lote 2 Mz 3");
+  assert.equal(unidadDelCodigo("4"), null);
+  assert.equal(unidadDelCodigo(null), null);
 });
 t("código máximo ignora relleno y basura", () => assert.equal(codigoMaximo(["0", "1", "GARC1-392", "388", null, "abc"]), 392));
 t("clasificar características de Adinco", () => {

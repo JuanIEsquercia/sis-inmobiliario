@@ -14,11 +14,35 @@
 //   "garc1-0359" -> "359"
 //   " 42 "       -> "42"
 //   "sin código" -> null
+//   "4/Lote 2 Mz 3" -> "4"   (unidad de la ficha 4: ver codigoDeUnidad)
 export function normalizarCodigo(codigo: string | null | undefined): string | null {
   if (!codigo) return null;
-  const m = codigo.trim().match(/(\d+)\s*$/);
+  const [base] = codigo.split(SEPARADOR_UNIDAD);
+  const m = base.trim().match(/(\d+)\s*$/);
   if (!m) return null;
   return String(Number.parseInt(m[1], 10));
+}
+
+// Loteos y desarrollos: una ficha (el loteo, el edificio) tiene varias
+// unidades del Historial, una por cada lote o departamento que se vende o
+// alquila. El código de esas unidades es el de la ficha más la unidad,
+// separados por "/": "4/Lote 2 Mz 3", "120/9° B". Así el código sigue
+// siendo único y normalizarCodigo lo lleva a la ficha ("4").
+export const SEPARADOR_UNIDAD = "/";
+
+export function codigoDeUnidad(codigoFicha: string, unidad: string): string {
+  const base = normalizarCodigo(codigoFicha) ?? codigoFicha.trim();
+  const detalle = unidad.replaceAll(SEPARADOR_UNIDAD, "-").replace(/\s+/g, " ").trim();
+  return `${base}${SEPARADOR_UNIDAD}${detalle}`;
+}
+
+// La unidad dentro de la ficha ("Lote 2 Mz 3"), o null si el código es de
+// una propiedad entera.
+export function unidadDelCodigo(codigo: string | null | undefined): string | null {
+  if (!codigo) return null;
+  const i = codigo.indexOf(SEPARADOR_UNIDAD);
+  if (i < 0) return null;
+  return codigo.slice(i + 1).trim() || null;
 }
 
 // Códigos de relleno que no cuentan para la numeración: hubo cargas con

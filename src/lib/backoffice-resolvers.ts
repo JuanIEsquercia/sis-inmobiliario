@@ -1,5 +1,6 @@
 import { optionalInt, optionalStr, requiredStr } from "@/lib/form-utils";
 import { toTitleCase } from "@/lib/text-normalize";
+import { codigoDeUnidad, normalizarCodigo } from "@/lib/property-codes";
 import type { Prisma } from "@/generated/prisma/client";
 
 // Devuelve el id de un Client existente (si vino `${prefix}.clientId`
@@ -83,11 +84,22 @@ export async function resolveClientOptional(
 // Mismo criterio que resolveClient, pero para Unit — con upsert por
 // propertyCode como red de seguridad si se tipeó a mano un código que
 // ya existe en vez de elegirlo con UnitPicker.
+//
+// Si se marcó "es un lote o departamento" (loteos y desarrollos), el
+// código queda "4/Lote 2 Mz 3" y la unidad se vincula sola a la ficha 4:
+// la operación es sobre esa unidad, no sobre la propiedad entera.
 export async function resolveUnit(tx: Prisma.TransactionClient, formData: FormData): Promise<number> {
   const existingId = optionalInt(formData.get("unit.id"));
   if (existingId) return existingId;
 
-  const propertyCode = requiredStr(formData.get("unit.propertyCode"), "Código de propiedad");
+  const codigo = requiredStr(formData.get("unit.propertyCode"), "Código de propiedad");
+  const esUnidad = formData.get("unit.esUnidad") === "on";
+  const propertyCode = esUnidad
+    ? codigoDeUnidad(codigo, requiredStr(formData.get("unit.unidad"), "Lote o departamento"))
+    : codigo;
+  const ficha = esUnidad
+    ? await tx.listing.findFirst({ where: { code: normalizarCodigo(codigo) ?? codigo }, select: { id: true } })
+    : null;
 
   const unit = await tx.unit.upsert({
     where: { propertyCode },
@@ -96,6 +108,7 @@ export async function resolveUnit(tx: Prisma.TransactionClient, formData: FormDa
       address: requiredStr(formData.get("unit.address"), "Dirección de la unidad"),
       city: optionalStr(formData.get("unit.city")),
       propertyType: optionalStr(formData.get("unit.propertyType")),
+      listingId: ficha?.id ?? null,
     },
     update: {},
   });

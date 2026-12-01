@@ -1,6 +1,6 @@
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
-import { normalizarCodigo } from "@/lib/property-codes";
+import { normalizarCodigo, unidadDelCodigo } from "@/lib/property-codes";
 import { getVinculacionesHistorial } from "@/lib/propiedades";
 
 // Vinculación del Historial (Unit) con las fichas (Listing). Vive acá, y
@@ -25,11 +25,12 @@ export async function vincularUnidadConFicha(
 ): Promise<void> {
   const [ficha, unidad] = await Promise.all([
     prisma.listing.findUnique({ where: { id: listingId }, select: { code: true, address: true, city: true } }),
-    prisma.unit.findUnique({ where: { id: unitId }, select: { address: true, city: true, notes: true } }),
+    prisma.unit.findUnique({ where: { id: unitId }, select: { address: true, city: true, notes: true, propertyCode: true } }),
   ]);
   if (!ficha) throw new Error("La ficha ya no existe.");
   if (!unidad) throw new Error("La propiedad del Historial ya no existe.");
-  const codigo = normalizarCodigo(ficha.code);
+  // Un lote o departamento ("4/Lote 2 Mz 3") conserva su código.
+  const codigo = unidadDelCodigo(unidad.propertyCode) ? null : normalizarCodigo(ficha.code);
   const otra = codigo ? await prisma.unit.findUnique({ where: { propertyCode: codigo }, select: { id: true } }) : null;
 
   const cambiaDireccion = usarDireccionFicha && !!ficha.address && ficha.address !== unidad.address;
