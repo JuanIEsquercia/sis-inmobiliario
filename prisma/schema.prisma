@@ -425,12 +425,13 @@ model Profile {
   photoStoragePath String?
   showOnPublicSite Boolean @default(false)
 
-  pedidosCreados      Pedido[]           @relation("PedidoCreadoPor")
-  pedidosTomados      Pedido[]           @relation("PedidoTomadoPor")
-  contratosCreados    Contract[]         @relation("ContractCreadoPor")
-  contractsAsVendedor Contract[]         @relation("ContractVendedor")
-  contractsAsCaptador Contract[]         @relation("ContractCaptador")
-  documentosSubidos   ContractDocument[]
+  pedidosCreados        Pedido[]           @relation("PedidoCreadoPor")
+  pedidosTomados        Pedido[]           @relation("PedidoTomadoPor")
+  contratosCreados      Contract[]         @relation("ContractCreadoPor")
+  contractsAsVendedor   Contract[]         @relation("ContractVendedor")
+  contractsAsCaptador   Contract[]         @relation("ContractCaptador")
+  indexacionesAplicadas Indexation[]       @relation("IndexationAplicadaPor")
+  documentosSubidos     ContractDocument[]
 
   rentalCommissionsAsVendedor RentalCommission[]     @relation("RentalCommissionVendedor")
   rentalCommissionsAsCaptador RentalCommission[]     @relation("RentalCommissionCaptador")
@@ -611,6 +612,7 @@ model IndexType {
 
   contracts   Contract[]
   indexations Indexation[]
+  values      IndexValue[]
 
   createdAt DateTime @default(now())
 }
@@ -995,9 +997,56 @@ model Indexation {
   indexType   IndexType? @relation(fields: [indexTypeId], references: [id])
   notes       String?
 
+  // Fecha de vigencia: el corte del cronograma del contrato al que
+  // corresponde esta actualización (el nextIndexationDueAt que tenía el
+  // contrato al aplicarla), NO el día en que se cargó — eso es
+  // appliedAt. Difieren cuando se carga tarde o al ponerse al día con
+  // un contrato que ya estaba vigente antes del sistema. Null en las
+  // cargadas antes de existir este campo.
+  effectiveDate DateTime?
+
+  // Solo en las calculadas por el sistema desde los valores de índice
+  // (ver src/lib/indices.ts): el coeficiente con todos sus decimales
+  // (percentage queda redondeado a 2 para mostrar) y los dos valores de
+  // índice de los que sale, con su fecha — así cada actualización se
+  // puede auditar y reimprimir explicando de dónde viene. Para el IPC la
+  // fecha es el día 1 del mes del índice.
+  automatic       Boolean   @default(false)
+  coefficient     Decimal?  @db.Decimal(18, 10)
+  baseIndexDate   DateTime?
+  baseIndexValue  Decimal?  @db.Decimal(18, 6)
+  finalIndexDate  DateTime?
+  finalIndexValue Decimal?  @db.Decimal(18, 6)
+
+  appliedById String?  @db.Uuid
+  appliedBy   Profile? @relation("IndexationAplicadaPor", fields: [appliedById], references: [id])
+
   createdAt DateTime @default(now())
 
   @@index([contractId])
+}
+
+// Valores publicados de los índices de actualización, cargados por
+// src/lib/indices-fuentes.ts: ICL diario (BCRA, variable 40) e IPC
+// mensual (INDEC, nivel general nacional base dic-2016 vía
+// datos.gob.ar). Para el IPC `date` es el día 1 del mes al que
+// corresponde el índice (no el día en que se publicó).
+model IndexValue {
+  id Int @id @default(autoincrement())
+
+  indexTypeId Int
+  indexType   IndexType @relation(fields: [indexTypeId], references: [id])
+
+  date   DateTime
+  value  Decimal  @db.Decimal(18, 6)
+  // De dónde salió ("BCRA", "INDEC") — por si algún día se cambia de
+  // fuente y hay que distinguir lo cargado antes.
+  source String
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([indexTypeId, date])
 }
 
 enum DocumentType {
