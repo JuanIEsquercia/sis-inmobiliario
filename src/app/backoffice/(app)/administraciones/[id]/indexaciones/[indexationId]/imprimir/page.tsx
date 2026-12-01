@@ -6,6 +6,8 @@ import { AutoPrint } from "@/components/backoffice/AutoPrint";
 import { PrintButton } from "@/components/backoffice/PrintButton";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "long" });
+const fmtDateUTC = new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "UTC" });
+const fmtMesUTC = new Intl.DateTimeFormat("es-AR", { month: "long", year: "numeric", timeZone: "UTC" });
 const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
 
 interface PageProps {
@@ -68,8 +70,15 @@ export default async function ImprimirIndexacionPage({ params }: PageProps) {
           </div>
         </div>
         <div className="text-left sm:text-right border-l-2 border-[#c52125] pl-4 sm:border-l-0 sm:pl-0">
-          <p className="text-xs text-neutral-500 uppercase tracking-wider">Fecha de aplicación</p>
-          <p className="text-lg font-light tracking-tight text-neutral-800">{fmtDate.format(indexation.appliedAt)}</p>
+          {/* Vigencia = corte del cronograma al que corresponde; la fecha
+              de carga puede ser posterior (ver Indexation.effectiveDate).
+              Las cargadas antes de existir el campo muestran la de carga. */}
+          <p className="text-xs text-neutral-500 uppercase tracking-wider">
+            {indexation.effectiveDate ? "Vigente desde" : "Fecha de aplicación"}
+          </p>
+          <p className="text-lg font-light tracking-tight text-neutral-800">
+            {indexation.effectiveDate ? fmtDateUTC.format(indexation.effectiveDate) : fmtDate.format(indexation.appliedAt)}
+          </p>
         </div>
       </div>
 
@@ -102,6 +111,25 @@ export default async function ImprimirIndexacionPage({ params }: PageProps) {
                 {indexation.contract.currency} {fmtMoney(Number(indexation.previousAmount))}
               </td>
             </tr>
+            {indexation.automatic && indexation.baseIndexDate && indexation.finalIndexDate && (
+              <tr>
+                <td className="px-6 py-4 text-neutral-500 font-medium">
+                  {indexation.indexType?.code === "IPC" ? (
+                    <>
+                      IPC (INDEC) nivel {fmtMesUTC.format(indexation.baseIndexDate)}: {indexation.baseIndexValue?.toString()} → nivel{" "}
+                      {fmtMesUTC.format(indexation.finalIndexDate)}: {indexation.finalIndexValue?.toString()}
+                    </>
+                  ) : (
+                    <>
+                      {indexation.indexType?.code ?? "Índice"} (BCRA) al {fmtDateUTC.format(indexation.baseIndexDate)}:{" "}
+                      {indexation.baseIndexValue?.toString()} → al {fmtDateUTC.format(indexation.finalIndexDate)}:{" "}
+                      {indexation.finalIndexValue?.toString()}
+                    </>
+                  )}
+                </td>
+                <td className="px-6 py-4 text-right text-neutral-600">Coef. {indexation.coefficient?.toString()}</td>
+              </tr>
+            )}
             <tr className="bg-neutral-50/50">
               <td className="px-6 py-4 text-neutral-500 font-medium">
                 Actualización periódica{indexation.indexType ? ` por índice ${indexation.indexType.code}` : ""}
@@ -127,6 +155,10 @@ export default async function ImprimirIndexacionPage({ params }: PageProps) {
         </div>
       )}
 
+      <p className="mb-2 text-center text-[10px] text-neutral-400">
+        Cargada el {fmtDate.format(indexation.appliedAt)}
+        {indexation.appliedBy ? ` por @${indexation.appliedBy.username}` : ""}
+      </p>
       <p className="text-center text-[10px] text-neutral-400 uppercase tracking-widest">
         Comprobante interno de actualización — no reemplaza la liquidación mensual
       </p>

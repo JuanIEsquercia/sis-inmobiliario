@@ -90,7 +90,11 @@ export function ActionForm({ action, mensajeExito, onExito, children, ...formPro
           return;
         }
         avisos.exito(mensajeExito);
-        requestFormReset(form);
+        // Después de un `await` el código ya no corre dentro de la
+        // transición de arriba (limitación de React con transiciones
+        // async), y requestFormReset exige estar en una: sin envolverlo,
+        // React lo marca como error en consola.
+        startTransition(() => requestFormReset(form));
         onExito?.();
       } catch (err) {
         // redirect() en la acción llega acá como una excepción: es un

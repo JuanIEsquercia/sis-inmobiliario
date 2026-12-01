@@ -2,6 +2,12 @@ import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
 import type { Prisma } from "@/generated/prisma/client";
 import { contractGroupWhere, type ContractGroupScope } from "@/lib/auth";
+import { addMonths } from "@/lib/meses";
+
+// addMonths vive en lib/meses.ts (módulo puro, sin base) para poder
+// usarlo desde los cálculos de índices y sus tests; se reexporta acá
+// para no cambiar a quienes ya lo importaban de este archivo.
+export { addMonths };
 
 // Propietario/inquilino son opcionales al cargar un contrato (ver
 // comentario en el modelo) — mismo criterio que agentLabel (lib/caja.ts)
@@ -189,35 +195,6 @@ function periodosHasta(hasta: { year: number; month: number }): Prisma.PaymentWh
   return [{ periodYear: { lt: hasta.year } }, { periodYear: hasta.year, periodMonth: { lte: hasta.month } }];
 }
 
-export function addMonths(date: Date, months: number): Date {
-  const año = date.getUTCFullYear();
-  const mes = date.getUTCMonth();
-  const dia = date.getUTCDate();
-
-  // Día 1 del mes destino, para que normalizar el desborde de meses
-  // (negativos o más de 12) no arrastre también el día.
-  const destino = new Date(Date.UTC(año, mes + months, 1));
-  const añoDestino = destino.getUTCFullYear();
-  const mesDestino = destino.getUTCMonth();
-
-  // Día 0 del mes siguiente = último día del mes destino.
-  const diasDelMesDestino = new Date(Date.UTC(añoDestino, mesDestino + 1, 0)).getUTCDate();
-
-  return new Date(
-    Date.UTC(
-      añoDestino,
-      mesDestino,
-      Math.min(dia, diasDelMesDestino),
-      // La hora se conserva tal cual venía: estas fechas se guardan a
-      // medianoche UTC, pero no es tarea de esta función decidirlo.
-      date.getUTCHours(),
-      date.getUTCMinutes(),
-      date.getUTCSeconds(),
-      date.getUTCMilliseconds()
-    )
-  );
-}
-
 export function computeEndDate(startDate: Date, durationMonths: number): Date {
   return addMonths(startDate, durationMonths);
 }
@@ -281,7 +258,9 @@ export async function getContractById(id: number, scope: ContractGroupScope) {
           orderBy: [{ periodYear: "asc" }, { periodMonth: "asc" }],
           include: { items: { include: { concept: true } } },
         },
-        indexations: { orderBy: { appliedAt: "desc" }, include: { indexType: true } },
+        // Por id (orden de carga): la primera es la última aplicada, la
+        // única que se puede revertir.
+        indexations: { orderBy: { id: "desc" }, include: { indexType: true, appliedBy: { select: { username: true } } } },
       },
     })
   );
@@ -314,6 +293,7 @@ export async function getIndexationById(id: number, scope: ContractGroupScope) {
       include: {
         contract: { include: { unit: true, tenant: true, owner: true } },
         indexType: true,
+        appliedBy: { select: { username: true } },
       },
     })
   );

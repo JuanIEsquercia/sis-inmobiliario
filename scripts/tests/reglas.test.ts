@@ -10,6 +10,7 @@ import { compararDirecciones } from "../../src/lib/vinculacion";
 import { publicAddress } from "../../src/lib/format";
 import * as E from "../../src/lib/eventos";
 import * as M from "../../src/lib/metricas-periodo";
+import * as I from "../../src/lib/indices";
 
 let n = 0;
 const t = (nombre: string, fn: () => void) => { fn(); n++; console.log("OK ", nombre); };
@@ -237,5 +238,85 @@ t("período: mes puntual y valor inválido", () => {
   assert.equal(dic.dias.length, 5, "el mes en curso llega hasta hoy");
   assert.equal(dic.hasta.toISOString(), "2027-01-01T03:00:00.000Z");
   assert.equal(M.resolverPeriodo("cualquier cosa").clave, "30");
+});
+
+// --- Actualizaciones por ICL / IPC (src/lib/indices.ts) ---
+const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
+// Niveles reales del IPC (INDEC, base dic-2016) y del ICL (BCRA).
+const IPC: Record<string, string> = {
+  "2025-11-01": "9841.3581", "2025-12-01": "10121.3715", "2026-01-01": "10413.0309", "2026-02-01": "10714.6255",
+  "2026-03-01": "11077.0608", "2026-04-01": "11363.0904", "2026-07-01": "12076.3937", "2026-08-01": "12276.766",
+};
+const ICL: Record<string, string> = {
+  "2026-01-01": "29.39", "2026-05-01": "32.13", "2026-06-01": "33.27", "2026-09-01": "35.74", "2026-12-01": "37.90",
+};
+const valores = (tabla: Record<string, string>) => (f: Date) => tabla[I.claveFecha(f)];
+
+t("ICL: ejemplo de arquiler (cuatrimestral desde ene-26, $100.000)", () => {
+  const a = I.calcularAjuste("100000", ICL["2026-01-01"], ICL["2026-05-01"]);
+  assert.equal(a.montoNuevo, "109323");
+  assert.equal(a.porcentaje, "9.32");
+  const b = I.calcularAjuste(a.montoNuevo, ICL["2026-05-01"], ICL["2026-09-01"]);
+  assert.equal(b.montoNuevo, "121606");
+  assert.equal(b.porcentaje, "11.24");
+});
+t("ICL: contrato 83 (prop. 182) trimestral desde jun-26, $600.000 — igual que arquiler", () => {
+  const sep = I.proponerAjuste({ codigo: "ICL", startDate: d("2026-06-01"), frecuenciaMeses: 3, fechaAjuste: d("2026-09-01"), montoActual: "600000", valorEn: valores(ICL) });
+  assert.ok(sep.estado === "lista");
+  assert.equal(I.claveFecha(sep.inicioPeriodo), "2026-06-01");
+  assert.equal(sep.montoNuevo, "644545");
+  assert.equal(sep.porcentaje, "7.42");
+  const dic = I.proponerAjuste({ codigo: "ICL", startDate: d("2026-06-01"), frecuenciaMeses: 3, fechaAjuste: d("2026-12-01"), montoActual: sep.montoNuevo, valorEn: valores(ICL) });
+  assert.ok(dic.estado === "lista");
+  assert.equal(I.claveFecha(dic.inicioPeriodo), "2026-09-01");
+  assert.equal(dic.montoNuevo, "683499");
+  assert.equal(dic.porcentaje, "6.04");
+});
+t("IPC: el redondeo coincide con arquiler usando el mes real (su regla, para validar la cuenta)", () => {
+  const may = I.calcularAjuste("100000", IPC["2025-12-01"], IPC["2026-04-01"]);
+  assert.equal(may.montoNuevo, "112268");
+  const sep = I.calcularAjuste(may.montoNuevo, IPC["2026-04-01"], IPC["2026-08-01"]);
+  assert.equal(sep.montoNuevo, "121295");
+});
+t("IPC: nuestra regla usa los índices publicados (mes de ajuste − 2)", () => {
+  const f = I.fechasDeIndice("IPC", d("2026-01-01"), d("2026-05-01"));
+  assert.equal(I.claveFecha(f.base), "2025-11-01");
+  assert.equal(I.claveFecha(f.final), "2026-03-01");
+  assert.deepEqual(I.mesesIPCIncluidos(f.base, f.final).map(I.claveFecha), ["2025-12-01", "2026-01-01", "2026-02-01", "2026-03-01"]);
+  const may = I.proponerAjuste({ codigo: "IPC", startDate: d("2026-01-01"), frecuenciaMeses: 4, fechaAjuste: d("2026-05-01"), montoActual: "100000", valorEn: valores(IPC) });
+  assert.ok(may.estado === "lista");
+  assert.equal(may.montoNuevo, "112556");
+  const sep = I.proponerAjuste({ codigo: "IPC", startDate: d("2026-01-01"), frecuenciaMeses: 4, fechaAjuste: d("2026-09-01"), montoActual: may.montoNuevo, valorEn: valores(IPC) });
+  assert.ok(sep.estado === "lista");
+  assert.equal(sep.montoNuevo, "122710");
+});
+t("IPC: el día del mes no cambia qué índices se usan", () => {
+  const f = I.fechasDeIndice("IPC", d("2026-01-15"), d("2026-05-15"));
+  assert.equal(I.claveFecha(f.base), "2025-11-01");
+  assert.equal(I.claveFecha(f.final), "2026-03-01");
+});
+t("falta un índice: avisa cuál y no calcula", () => {
+  // Ajuste nov-26 desde jul-26: necesita IPC de may-26 (base) y sep-26 (final), que no están en la tabla.
+  const p = I.proponerAjuste({ codigo: "IPC", startDate: d("2026-07-01"), frecuenciaMeses: 4, fechaAjuste: d("2026-11-01"), montoActual: "100000", valorEn: valores(IPC) });
+  assert.ok(p.estado === "faltaIndice");
+  assert.deepEqual(p.faltan.map(I.claveFecha), ["2026-05-01", "2026-09-01"]);
+});
+t("inicio del período sale del cronograma (fin de mes no se corre)", () => {
+  assert.equal(I.claveFecha(I.inicioDelPeriodo(d("2026-01-31"), 1, d("2026-02-28"))), "2026-01-31");
+  assert.equal(I.claveFecha(I.inicioDelPeriodo(d("2026-01-31"), 1, d("2026-03-31"))), "2026-02-28");
+  assert.equal(I.claveFecha(I.inicioDelPeriodo(d("2026-06-01"), 3, d("2026-12-01"))), "2026-09-01");
+  // Fecha fuera del cronograma (editada a mano): se resta la frecuencia.
+  assert.equal(I.claveFecha(I.inicioDelPeriodo(d("2026-06-01"), 3, d("2026-12-10"))), "2026-09-10");
+});
+t("siguiente corte sale del cronograma", () => {
+  assert.equal(I.claveFecha(I.siguienteCorte(d("2026-01-31"), 1, d("2026-02-28"))), "2026-03-31");
+  assert.equal(I.claveFecha(I.siguienteCorte(d("2026-06-01"), 3, d("2026-09-01"))), "2026-12-01");
+  assert.equal(I.claveFecha(I.siguienteCorte(d("2026-06-01"), 3, d("2026-09-10"))), "2026-12-10");
+});
+t("redondeo a pesos: mitad para arriba, sin errores de coma flotante", () => {
+  assert.equal(I.calcularAjuste("1", "2", "3").montoNuevo, "2"); // 1,5 → 2
+  assert.equal(I.calcularAjuste("100000", "1", "1.000005").montoNuevo, "100001"); // 100000,5 → 100001
+  assert.equal(I.calcularAjuste("100000", "1", "1.0000049").montoNuevo, "100000");
+  assert.equal(I.calcularAjuste("636240.00", "35.74", "37.90").coeficiente, "1.0604364857");
 });
 console.log(`\n${n} pruebas OK`);

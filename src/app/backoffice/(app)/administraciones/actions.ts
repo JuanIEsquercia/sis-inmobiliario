@@ -35,6 +35,9 @@ import {
   requiredStr,
 } from "@/lib/form-utils";
 import { Prisma, type DocumentType } from "@/generated/prisma/client";
+import { escribirActualizacionEnTx, revertirUltimaActualizacionEnTx } from "@/lib/actualizaciones";
+import { actualizarValoresIndices } from "@/lib/indices-fuentes";
+import { claveFecha, esIndiceAutomatico, fechasDeIndice, inicioDelPeriodo, proponerAjuste } from "@/lib/indices";
 
 function guarantorIndices(formData: FormData): number[] {
   const indices = new Set<number>();
@@ -951,68 +954,120 @@ export const aplicarIndexacion = conAviso(async function aplicarIndexacion(contr
   const indexTypeId = optionalInt(formData.get("indexTypeId"));
   const notes = optionalStr(formData.get("notes"));
 
+  // Carga manual por %: para índices sin fuente automática (CAC, pactos
+  // puntuales) o como respaldo. Corte, próximo vencimiento y qué
+  // liquidaciones toca: igual que la automática (ver
+  // escribirActualizacionEnTx en lib/actualizaciones.ts).
   await withRetry(() =>
     prisma.$transaction(async (tx) => {
       const contract = await tx.contract.findUniqueOrThrow({ where: { id: contractId } });
-
-      const previousAmount = new Prisma.Decimal(contract.rentAmount);
-      const newAmount = previousAmount
+      const newAmount = new Prisma.Decimal(contract.rentAmount)
         .mul(new Prisma.Decimal(1).add(new Prisma.Decimal(percentage).div(100)))
         .toDecimalPlaces(2);
 
-      await tx.indexation.create({
-        data: { contractId, previousAmount, newAmount, percentage, indexTypeId, notes },
-      });
-
-      const now = new Date();
-      // Punto de corte: el período que realmente correspondía actualizar
-      // (nextIndexationDueAt tal como estaba antes de este alta), no
-      // "ahora" — si el corte fuera la fecha real, un contrato con
-      // muchos períodos pendientes por delante terminaría cambiando el
-      // monto de todos ellos en vez de solo los que vencen en o después
-      // del mes que tocaba actualizar. Sin esquema de indexación
-      // (ajuste manual puntual) no hay una fecha de referencia, así que
-      // ahí sí el corte es "ahora".
-      const cutoff = contract.nextIndexationDueAt ?? now;
-
-      await tx.contract.update({
-        where: { id: contractId },
-        data: {
-          rentAmount: newAmount,
-          lastIndexedAt: now,
-          // La PRÓXIMA actualización se cuenta desde `cutoff` (el
-          // cronograma real del contrato), no desde `now` — si contara
-          // desde "ahora", cargar esta actualización con un día de
-          // atraso (o probarla el mismo día del alta) correría todo el
-          // cronograma siguiente esa misma cantidad, arrastrando el
-          // desfasaje para siempre y desalineando cada corte futuro del
-          // que realmente le corresponde al contrato.
-          nextIndexationDueAt: contract.indexationFrequencyMonths
-            ? addMonths(cutoff, contract.indexationFrequencyMonths)
-            : null,
-        },
-      });
-
-      const alquilerConcept = await tx.concept.findFirstOrThrow({ where: { isSystem: true } });
-
-      // Tampoco toca lo ya pagado ni lo vencido antes del corte.
-      const futurePendingPayments = await tx.payment.findMany({
-        where: { contractId, status: "PENDIENTE", dueDate: { gte: cutoff } },
-        select: { id: true },
-      });
-
-      await tx.paymentItem.updateMany({
-        where: {
-          conceptId: alquilerConcept.id,
-          paymentId: { in: futurePendingPayments.map((p) => p.id) },
-        },
-        data: { amount: newAmount },
+      await escribirActualizacionEnTx(tx, contractId, {
+        newAmount,
+        percentage: new Prisma.Decimal(percentage),
+        indexTypeId,
+        notes,
+        appliedById: profile.id,
       });
     })
   );
 
   revalidatePath(`/backoffice/administraciones/${contractId}`);
   revalidatePath("/backoffice/administraciones/actualizaciones");
+});
+
+// Aplica la actualización calculada por el sistema desde los valores de
+// ICL/IPC (botón "Aplicar" de Actualizaciones). Todo se recalcula acá con
+// los valores de la base: lo que mostró la pantalla es solo la propuesta.
+// `fechaAjuste` es el corte que se vio al confirmar: si ya no es el
+// pendiente (otra persona lo aplicó, o un doble clic), se corta en vez de
+// aplicar el período siguiente sin que nadie lo haya revisado.
+export const aplicarActualizacionAutomatica = conAviso(async function aplicarActualizacionAutomatica(
+  contractId: number,
+  fechaAjuste: string
+) {
+  const profile = await requirePermission("administraciones.indexacion");
+  await assertContractInScope(contractId, profile);
+
+  await withRetry(() =>
+    prisma.$transaction(
+      async (tx) => {
+        const contract = await tx.contract.findUniqueOrThrow({ where: { id: contractId }, include: { indexType: true } });
+        if (!contract.nextIndexationDueAt || claveFecha(contract.nextIndexationDueAt) !== fechaAjuste) {
+          throw new Error("Esta actualización ya no es la pendiente del contrato (¿ya se aplicó?). Recargá la página.");
+        }
+        if (!esIndiceAutomatico(contract.indexType?.code) || !contract.indexationFrequencyMonths || !contract.indexTypeId) {
+          throw new Error("Este contrato no tiene un índice con cálculo automático (ICL o IPC) y frecuencia cargados.");
+        }
+
+        const indexTypeId = contract.indexTypeId;
+        const inicio = inicioDelPeriodo(contract.startDate, contract.indexationFrequencyMonths, contract.nextIndexationDueAt);
+        const fechas = fechasDeIndice(contract.indexType!.code as "ICL" | "IPC", inicio, contract.nextIndexationDueAt);
+        const valores = await tx.indexValue.findMany({
+          where: { indexTypeId, date: { in: [fechas.base, fechas.final] } },
+        });
+        const valorEn = (f: Date) => valores.find((v) => claveFecha(v.date) === claveFecha(f))?.value;
+
+        const p = proponerAjuste({
+          codigo: contract.indexType!.code as "ICL" | "IPC",
+          startDate: contract.startDate,
+          frecuenciaMeses: contract.indexationFrequencyMonths,
+          fechaAjuste: contract.nextIndexationDueAt,
+          montoActual: contract.rentAmount,
+          valorEn,
+        });
+        if (p.estado !== "lista") {
+          throw new Error("Todavía falta publicar algún valor del índice para este período.");
+        }
+
+        await escribirActualizacionEnTx(tx, contractId, {
+          newAmount: new Prisma.Decimal(p.montoNuevo),
+          percentage: new Prisma.Decimal(p.porcentaje),
+          indexTypeId,
+          notes: null,
+          appliedById: profile.id,
+          automatico: {
+            coefficient: p.coeficiente,
+            baseIndexDate: p.base.fecha,
+            baseIndexValue: p.base.valor,
+            finalIndexDate: p.final.fecha,
+            finalIndexValue: p.final.valor,
+          },
+        });
+      },
+      { timeout: 30000, maxWait: 15000 }
+    )
+  );
+
+  revalidatePath(`/backoffice/administraciones/${contractId}`);
+  revalidatePath("/backoffice/administraciones/actualizaciones");
+});
+
+export const revertirUltimaActualizacion = conAviso(async function revertirUltimaActualizacion(contractId: number) {
+  const profile = await requirePermission("administraciones.indexacion");
+  await assertContractInScope(contractId, profile);
+
+  await withRetry(() =>
+    prisma.$transaction((tx) => revertirUltimaActualizacionEnTx(tx, contractId), { timeout: 30000, maxWait: 15000 })
+  );
+
+  revalidatePath(`/backoffice/administraciones/${contractId}`);
+  revalidatePath("/backoffice/administraciones/actualizaciones");
+});
+
+// Mismo proceso que el cron diario (/api/indices), a pedido. Devuelve
+// error si alguna fuente falló, para que se vea en el aviso.
+export const actualizarIndicesAhora = conAviso(async function actualizarIndicesAhora() {
+  await requirePermission("administraciones.indexacion");
+  const resumen = await actualizarValoresIndices();
+  revalidatePath("/backoffice/administraciones/actualizaciones");
+  const fallas = resumen.filter((r) => !r.ok);
+  if (fallas.length > 0) {
+    throw new Error(`No se pudo actualizar: ${fallas.map((f) => `${f.codigo} (${!f.ok ? f.error : ""})`).join(", ")}`);
+  }
 });
 
 export const finalizarContrato = conAviso(async function finalizarContrato(contractId: number, formData: FormData) {

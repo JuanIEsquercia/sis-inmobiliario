@@ -18,6 +18,7 @@ import {
   corregirEsquemaActualizacion,
   saldarLiquidacionesContrato,
   corregirCodigoPropiedad,
+  revertirUltimaActualizacion,
 } from "../actions";
 import { FormWithFeedback } from "@/components/backoffice/FormWithFeedback";
 import { crearComisionAlquiler } from "../../caja/actions";
@@ -59,6 +60,9 @@ const monthNames = [
 ];
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
+// Fechas guardadas a medianoche UTC (vigencia de una actualización): en
+// UTC, para que el 1/9 no se vea como 31/8 en hora argentina.
+const fmtDateUTC = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeZone: "UTC" });
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -553,11 +557,17 @@ export default async function ContractDetailPage({ params }: PageProps) {
 
               {contract.indexations.length > 0 ? (
                 <ul className="flex flex-col gap-2 text-sm">
-                  {contract.indexations.map((i) => (
+                  {contract.indexations.map((i, idx) => (
                     <li key={i.id} className="text-muted text-xs border-b border-border/40 pb-1.5 last:border-0 last:pb-0">
-                      <strong>{fmtDate.format(i.appliedAt)}:</strong> {contract.currency} {i.previousAmount.toString()} →{" "}
+                      {/* Fecha de vigencia (el corte del cronograma), no la
+                          de carga — difieren al ponerse al día con atraso.
+                          Las cargadas antes de existir el campo no la
+                          tienen: se muestra la de carga, como antes. */}
+                      <strong>{i.effectiveDate ? fmtDateUTC.format(i.effectiveDate) : fmtDate.format(i.appliedAt)}:</strong>{" "}
+                      {contract.currency} {i.previousAmount.toString()} →{" "}
                       <span className="text-foreground font-semibold">{contract.currency} {i.newAmount.toString()}</span>
                       {i.percentage !== null ? ` (${Number(i.percentage) > 0 ? "+" : ""}${i.percentage.toString()}%${i.indexType ? ` · ${i.indexType.code}` : ""})` : i.indexType ? ` (${i.indexType.code})` : ""}
+                      {i.automatic && " · calculada"}
                       {i.notes && <span className="block text-[10px] text-muted font-normal mt-0.5">Nota: {i.notes}</span>}
                       {" · "}
                       <Link
@@ -568,6 +578,23 @@ export default async function ContractDetailPage({ params }: PageProps) {
                       >
                         Comprobante
                       </Link>
+                      <span className="block text-[10px] text-muted/80 mt-0.5">
+                        Cargada el {fmtDate.format(i.appliedAt)}
+                        {i.appliedBy ? ` por @${i.appliedBy.username}` : ""}
+                      </span>
+                      {idx === 0 && (
+                        <div className="mt-1">
+                          <ConfirmDeleteButton
+                            action={revertirUltimaActualizacion.bind(null, contract.id)}
+                            triggerLabel="Revertir esta actualización"
+                            triggerClassName="text-[10px] text-muted underline hover:text-foreground cursor-pointer"
+                            title="¿Revertir la última actualización?"
+                            description={`El alquiler vuelve a ${contract.currency} ${i.previousAmount.toString()}, el próximo ajuste vuelve a quedar pendiente y las liquidaciones que había actualizado (no cobradas o saldadas antes del sistema) recuperan el monto anterior. Sirve para corregir una actualización mal cargada.`}
+                            confirmLabel="Sí, revertir"
+                            mensajeExito="Actualización revertida"
+                          />
+                        </div>
+                      )}
                     </li>
                   ))}
                 </ul>
