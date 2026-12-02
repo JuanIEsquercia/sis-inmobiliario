@@ -145,20 +145,39 @@ export default async function ContractDetailPage({ params }: PageProps) {
   // mes ya empezado sin cobro registrado — un contrato al día no lo
   // necesita y el botón sería ruido.
   const mesActual = mesActualArgentina();
-  const mesActualValue = `${mesActual.year}-${String(mesActual.month).padStart(2, "0")}`;
   const mesAnterior = new Date(Date.UTC(mesActual.year, mesActual.month - 2, 1));
   const mesAnteriorValue = `${mesAnterior.getUTCFullYear()}-${String(mesAnterior.getUTCMonth() + 1).padStart(2, "0")}`;
   const canCorregirCodigo =
     profile.permissions.includes("administraciones.pagos") || profile.permissions.includes("administraciones.crear");
+  //
+  // Ojo con el mes en curso: NO cuenta. Antes la condición incluía el mes
+  // actual, que en un contrato operado por sistema está pendiente casi
+  // siempre (todavía no se cobró), así que la tarjeta no desaparecía nunca:
+  // se saldaba hasta noviembre y en diciembre seguía ahí. Solo los meses
+  // ANTERIORES al actual sin cobro pueden ser "cobrados por fuera".
+  const indiceMesActual = mesActual.year * 12 + mesActual.month;
+  const hayMesesAnterioresSinCobro = contract.payments.some(
+    (p) =>
+      (p.status === "PENDIENTE" || p.status === "ENVIADA" || p.status === "ATRASADO") &&
+      p.periodYear * 12 + p.periodMonth < indiceMesActual
+  );
   const canSaldar =
     contract.isAdministered &&
     contract.status === "ACTIVO" &&
     (profile.permissions.includes("administraciones.pagos") || profile.permissions.includes("administraciones.crear")) &&
-    contract.payments.some(
-      (p) =>
-        (p.status === "PENDIENTE" || p.status === "ENVIADA" || p.status === "ATRASADO") &&
-        p.periodYear * 12 + p.periodMonth <= mesActual.year * 12 + mesActual.month
-    );
+    hayMesesAnterioresSinCobro;
+  // Si el contrato ya se opera por sistema (se saldó antes, o tiene cobros,
+  // envíos o cobros parciales registrados), un mes viejo sin cobro es más
+  // probablemente una DEUDA real que un mes cobrado por fuera: la opción
+  // queda disponible pero plegada, para corregir una carga, no a la vista
+  // como el primer paso de un contrato recién cargado.
+  const yaOperaPorSistema = contract.payments.some(
+    (p) =>
+      p.saldadaPreSistema ||
+      p.sentAt !== null ||
+      p.status === "PARCIAL" ||
+      (p.status === "PAGADO" && !p.saldadaPreSistema)
+  );
 
   return (
     <div className="max-w-6xl w-full mx-auto">
@@ -377,11 +396,18 @@ export default async function ContractDetailPage({ params }: PageProps) {
             <div className="rounded-xl border border-border bg-surface/30 p-5 shadow-xs">
               <h2 className="text-sm font-bold uppercase tracking-wider text-muted mb-4">Cronograma de Liquidaciones</h2>
               {canSaldar && (
+                <details
+                  open={!yaOperaPorSistema}
+                  className="group mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 text-sm"
+                >
+                  <summary className="cursor-pointer list-none px-4 py-3 text-xs font-semibold text-foreground group-open:hidden">
+                    ¿Hay meses anteriores que se cobraron por fuera del sistema? Saldar hasta un mes…
+                  </summary>
                 <FormWithFeedback
                   action={saldarLiquidacionesContrato.bind(null, contract.id)}
                   submitLabel="Saldar"
                   pendingLabel="Saldando..."
-                  className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-4 text-sm"
+                  className="p-4 pt-3"
                 >
                   <p className="mb-2 font-semibold text-foreground">¿Este contrato ya venía corriendo antes de cargarlo?</p>
                   <p className="mb-3 text-xs text-muted">
@@ -397,12 +423,15 @@ export default async function ContractDetailPage({ params }: PageProps) {
                       name="hasta"
                       type="month"
                       required
-                      max={mesActualValue}
+                      // Hasta el mes anterior: el mes en curso se cobra por
+                      // sistema, no se salda como "cobrado por fuera".
+                      max={mesAnteriorValue}
                       defaultValue={mesAnteriorValue}
                       className="field w-auto py-1 text-sm"
                     />
                   </div>
                 </FormWithFeedback>
+                </details>
               )}
               <div className="overflow-x-auto rounded-lg border border-border/60">
                 <table className="w-full text-sm">
