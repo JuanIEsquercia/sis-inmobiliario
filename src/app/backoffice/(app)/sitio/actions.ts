@@ -1,5 +1,6 @@
 "use server";
 
+import { formatDateTime } from "@/lib/format";
 import { conAviso } from "@/lib/accion";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
@@ -84,8 +85,15 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
   try {
     const r = await runSync();
 
+    const archivo = r.feedLastModified ? formatDateTime(r.feedLastModified) : null;
+
     if (r.skippedUnchanged) {
-      return { ok: true, message: "El feed no cambió desde la última sincronización. No había nada para traer." };
+      return {
+        ok: true,
+        message: archivo
+          ? `Adinco todavía no regeneró su archivo: sigue siendo el del ${archivo}, así que no había nada nuevo para traer. Lo que se cambió en Adinco después de esa hora va a entrar cuando Adinco lo actualice (podés volver a probar más tarde; además se sincroniza solo a las 18:00).`
+          : "Adinco todavía no regeneró su archivo desde la última sincronización, así que no había nada nuevo para traer. Los cambios recientes en Adinco van a entrar cuando Adinco lo actualice.",
+      };
     }
 
     revalidatePath("/backoffice/sitio");
@@ -105,7 +113,9 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
 
     return {
       ok: true,
-      message: `Listo: ${partes.join(", ")}${errores}. Tardó ${Math.round(r.durationMs / 1000)}s.`,
+      message: `Listo: ${partes.join(", ")}${errores}. Tardó ${Math.round(r.durationMs / 1000)}s.${
+        archivo ? ` Archivo de Adinco del ${archivo}.` : ""
+      }`,
     };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "No se pudo sincronizar" };
