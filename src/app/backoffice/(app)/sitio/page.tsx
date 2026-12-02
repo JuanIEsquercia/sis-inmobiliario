@@ -25,7 +25,9 @@ export default async function SitioPage() {
         <h2 className="mb-1 text-sm font-medium text-foreground">Catálogo de propiedades</h2>
         <p className="mb-4 text-sm text-muted">
           Las propiedades del sitio se traen del archivo que publica Adinco. Se sincroniza solo, todos los días a las
-          18:00. Usá el botón si cargaste algo en Adinco y lo querés ver publicado ahora mismo.
+          18:00, y el botón lo hace en el momento. Ojo: el botón trae lo que Adinco ya puso en su archivo, y Adinco lo
+          regenera por su cuenta, no cuando se guarda un cambio. Si algo que cargaste en Adinco no aparece, es que todavía
+          no está en el archivo: volvé a probar más tarde.
         </p>
 
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">
@@ -43,6 +45,15 @@ export default async function SitioPage() {
             </span>
           )}
         </div>
+        {sync.feedLastModified && (
+          <p className="-mt-2 mb-4 text-sm">
+            <span className="text-muted">Archivo de Adinco que se trajo:</span>{" "}
+            <span className="font-semibold text-foreground">{formatDateTime(sync.feedLastModified)}</span>
+            <span className="ml-1 text-xs text-muted">
+              (lo cargado en Adinco después de esa hora entra cuando Adinco regenere el archivo)
+            </span>
+          </p>
+        )}
 
         <FormWithFeedback
           action={sincronizarFeed}

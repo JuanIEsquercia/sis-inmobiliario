@@ -32,8 +32,14 @@ export async function getSyncState() {
 
   const horas = state?.lastSyncedAt ? (Date.now() - state.lastSyncedAt.getTime()) / 36e5 : null;
 
+  // Fecha del archivo de Adinco que se trajo la última vez (su
+  // Last-Modified, ya guardado en SyncState como texto). No es un dato
+  // nuevo: se interpreta el que ya existe.
+  const archivo = state?.lastModified ? new Date(state.lastModified) : null;
+
   return {
     lastSyncedAt: state?.lastSyncedAt ?? null,
+    feedLastModified: archivo && !Number.isNaN(archivo.getTime()) ? archivo : null,
     atrasado: horas === null || horas > HORAS_PARA_CONSIDERAR_ATRASADO,
   };
 }

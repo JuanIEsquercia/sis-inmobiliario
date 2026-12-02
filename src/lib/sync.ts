@@ -16,6 +16,17 @@ export interface SyncResult {
   delisted: number;
   parseErrors: { index: number; reason: string }[];
   durationMs: number;
+  // Fecha del archivo de Adinco según su servidor (Last-Modified), o null
+  // si no la informa o si se importó un XML guardado. Sirve para explicar
+  // por qué un cambio recién hecho en Adinco todavía no entra: Adinco
+  // regenera el archivo por su cuenta, no cuando se guarda un cambio.
+  feedLastModified: Date | null;
+}
+
+function fechaHttp(valor: string | null): Date | null {
+  if (!valor) return null;
+  const d = new Date(valor);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 
 // Cuántos avisos se procesan en paralelo — uno por uno tardaba minutos
@@ -47,6 +58,10 @@ export async function runSync(
     if (!head.ok) throw new Error(`No se pudo consultar el feed (HTTP ${head.status})`);
     lastModified = head.headers.get("last-modified");
     etag = head.headers.get("etag");
+    // Queda en los logs de Vercel en cada sincronización (también en las
+    // que no traen nada): con el tiempo muestra cada cuánto regenera
+    // Adinco el archivo, sin guardar nada nuevo en la base.
+    console.log(`[sync] archivo de Adinco: Last-Modified=${lastModified ?? "(no informa)"}`);
 
     const state = await withRetry(() => prisma.syncState.findUnique({ where: { id: 1 } }));
     const feedUnchanged =
@@ -65,6 +80,7 @@ export async function runSync(
         delisted: 0,
         parseErrors: [],
         durationMs: Date.now() - start,
+        feedLastModified: fechaHttp(lastModified),
       };
     }
 
@@ -251,5 +267,6 @@ export async function runSync(
     delisted,
     parseErrors: skipped,
     durationMs: Date.now() - start,
+    feedLastModified: fechaHttp(lastModified),
   };
 }
