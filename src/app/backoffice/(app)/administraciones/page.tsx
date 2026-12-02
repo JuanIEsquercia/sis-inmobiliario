@@ -95,7 +95,7 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
 
       {/* Buscador */}
       <form className="max-w-xl">
-        <SearchField defaultValue={q} placeholder="Buscar por código, dirección, inquilino o propietario..." />
+        <SearchField defaultValue={q} placeholder="Buscar por N° de contrato, código, dirección, inquilino o propietario..." />
       </form>
 
       {/* Formulario de Asignación en Lote */}
@@ -164,6 +164,7 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
                         <span className="font-mono text-xs font-bold text-accent bg-accent/10 border border-accent/20 px-2 py-0.5 rounded-lg">
                           {c.unit.propertyCode}
                         </span>
+                        <span className="text-[10px] text-muted">N° {c.id}</span>
                         {c.group && (
                           <span className="text-[10px] font-bold text-muted bg-background border border-border px-2 py-0.5 rounded-lg">
                             {c.group.name}
@@ -277,7 +278,10 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
                       />
                     </td>
                   )}
-                  <td className="px-4 py-3 font-mono font-medium text-accent">{c.unit.propertyCode}</td>
+                  <td className="px-4 py-3 font-mono font-medium text-accent">
+                    {c.unit.propertyCode}
+                    <span className="block font-sans text-[10px] font-normal text-muted">N° {c.id}</span>
+                  </td>
                   <td className="px-4 py-3">
                     <Link href={`/backoffice/administraciones/${c.id}`} className="font-semibold text-foreground hover:underline">
                       {c.unit.address}

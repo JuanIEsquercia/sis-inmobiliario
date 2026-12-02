@@ -23,7 +23,19 @@ function yearBlockStart(y: number) {
   return Math.floor(y / YEARS_PER_PAGE) * YEARS_PER_PAGE;
 }
 
-export function CustomMonthPicker({ month, year, basePath }: { month: number; year: number; basePath: string }) {
+export function CustomMonthPicker({
+  month,
+  year,
+  basePath,
+  q,
+}: {
+  month: number;
+  year: number;
+  basePath: string;
+  // Búsqueda activa de la página (Liquidaciones): se conserva al cambiar de mes.
+  q?: string;
+}) {
+  const extra = q ? `&q=${encodeURIComponent(q)}` : "";
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(year);
@@ -72,7 +84,7 @@ export function CustomMonthPicker({ month, year, basePath }: { month: number; ye
 
   function selectMonth(m: number) {
     setOpen(false);
-    router.push(`${basePath}?mes=${m}&anio=${viewYear}`);
+    router.push(`${basePath}?mes=${m}&anio=${viewYear}${extra}`);
   }
 
   return (
@@ -216,7 +228,7 @@ export function CustomMonthPicker({ month, year, basePath }: { month: number; ye
             onClick={() => {
               const now = new Date();
               setOpen(false);
-              router.push(`${basePath}?mes=${now.getUTCMonth() + 1}&anio=${now.getUTCFullYear()}`);
+              router.push(`${basePath}?mes=${now.getUTCMonth() + 1}&anio=${now.getUTCFullYear()}${extra}`);
             }}
             className="mt-3 w-full rounded-xl border border-border/60 py-2 text-[11px] font-bold uppercase tracking-wider text-muted transition-colors hover:border-accent hover:bg-accent-soft/30 hover:text-accent cursor-pointer"
           >
