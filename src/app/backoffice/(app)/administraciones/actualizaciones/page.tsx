@@ -5,6 +5,7 @@ import { requirePermission, getContractGroupScope } from "@/lib/auth";
 import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
 import { IndexacionPercentField } from "@/components/backoffice/IndexacionPercentField";
 import { RentCalculatorEmbed } from "@/components/RentCalculatorEmbed";
+import { SearchField } from "@/components/backoffice/SearchField";
 import { actualizarRenovacionEsperada, aplicarIndexacion, aplicarActualizacionAutomatica, actualizarIndicesAhora } from "../actions";
 import { getEstadoIndices, getPropuestas } from "@/lib/actualizaciones";
 import { claveFecha, mesesIPCIncluidos } from "@/lib/indices";
@@ -26,14 +27,19 @@ function daysUntil(date: Date): number {
   return Math.round((target - startOfToday) / (1000 * 60 * 60 * 24));
 }
 
-export default async function ActualizacionesPage() {
+interface PageProps {
+  searchParams: Promise<{ q?: string }>;
+}
+
+export default async function ActualizacionesPage({ searchParams }: PageProps) {
   const profile = await requirePermission("administraciones.ver");
   const canEdit = profile.permissions.includes("administraciones.crear");
   const canIndexar = profile.permissions.includes("administraciones.indexacion");
   const scope = await getContractGroupScope(profile);
+  const q = (await searchParams).q?.trim() || undefined;
   const [contracts, nearingEnd, indexTypes, estadoIndices] = await Promise.all([
-    getContractsDueForIndexation(scope, 30),
-    getContractsNearingEnd(scope, 60),
+    getContractsDueForIndexation(scope, 30, q),
+    getContractsNearingEnd(scope, 60, q),
     getIndexTypes(),
     getEstadoIndices(),
   ]);
@@ -105,8 +111,14 @@ export default async function ActualizacionesPage() {
         )}
       </div>
 
+      <form className="mb-6 max-w-xl">
+        <SearchField defaultValue={q} placeholder="Buscar por N° de contrato, código, dirección, inquilino o propietario..." />
+      </form>
+
       {contracts.length === 0 ? (
-        <p className="text-sm text-muted">No hay actualizaciones pendientes en los próximos 30 días.</p>
+        <p className="text-sm text-muted">
+          {q ? `Ninguna actualización pendiente coincide con "${q}".` : "No hay actualizaciones pendientes en los próximos 30 días."}
+        </p>
       ) : (
         <div className="mb-10 overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
@@ -127,7 +139,10 @@ export default async function ActualizacionesPage() {
                 const isOverdue = days < 0;
                 return (
                   <tr key={c.id} className="border-b border-border last:border-0 hover:bg-surface">
-                    <td className="px-4 py-3 text-muted">{c.unit.propertyCode}</td>
+                    <td className="px-4 py-3 text-muted">
+                      {c.unit.propertyCode}
+                      <span className="block text-[10px] text-muted/70">N° {c.id}</span>
+                    </td>
                     <td className="px-4 py-3">
                       <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
                         {c.unit.address}
@@ -227,7 +242,9 @@ export default async function ActualizacionesPage() {
       </p>
 
       {nearingEnd.length === 0 ? (
-        <p className="text-sm text-muted">No hay contratos por vencer en los próximos 60 días.</p>
+        <p className="text-sm text-muted">
+          {q ? `Ningún contrato por vencer coincide con "${q}".` : "No hay contratos por vencer en los próximos 60 días."}
+        </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
@@ -244,7 +261,10 @@ export default async function ActualizacionesPage() {
             <tbody>
               {nearingEnd.map((c) => (
                 <tr key={c.id} className="border-b border-border last:border-0 hover:bg-surface">
-                  <td className="px-4 py-3 text-muted">{c.unit.propertyCode}</td>
+                  <td className="px-4 py-3 text-muted">
+                    {c.unit.propertyCode}
+                    <span className="block text-[10px] text-muted/70">N° {c.id}</span>
+                  </td>
                   <td className="px-4 py-3">
                     <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
                       {c.unit.address}

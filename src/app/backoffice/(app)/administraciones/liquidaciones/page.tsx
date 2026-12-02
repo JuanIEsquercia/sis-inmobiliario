@@ -4,6 +4,7 @@ import { getPaymentsForPeriod, getConcepts, paymentBreakdown, ownerSettlement, c
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
 import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
 import { CustomMonthPicker } from "@/components/backoffice/CustomMonthPicker";
+import { SearchField } from "@/components/backoffice/SearchField";
 import { CargarConceptosDialog } from "@/components/backoffice/CargarConceptosDialog";
 import { CobrarDialog } from "@/components/backoffice/CobrarDialog";
 import { PagarPropietarioDialog } from "@/components/backoffice/PagarPropietarioDialog";
@@ -25,7 +26,7 @@ const paymentStatusLabels: Record<string, string> = {
 const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
 
 interface PageProps {
-  searchParams: Promise<{ mes?: string; anio?: string }>;
+  searchParams: Promise<{ mes?: string; anio?: string; q?: string }>;
 }
 
 export default async function LiquidacionesPage({ searchParams }: PageProps) {
@@ -41,17 +42,20 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
   const now = new Date();
   const month = Number(sp.mes) || now.getUTCMonth() + 1;
   const year = Number(sp.anio) || now.getUTCFullYear();
+  const q = sp.q?.trim() || undefined;
 
   // El catálogo de conceptos se pide una sola vez para toda la página:
   // alimenta las sugerencias del modal de cada fila.
   const [payments, concepts] = await Promise.all([
-    getPaymentsForPeriod(scope, month, year),
+    getPaymentsForPeriod(scope, month, year, q),
     canEdit ? getConcepts() : Promise.resolve([]),
   ]);
   const conceptSuggestions = concepts.filter((c) => !c.isSystem).map((c) => c.name);
 
-  function periodHref(m: number, y: number) {
-    return `/backoffice/administraciones/liquidaciones?mes=${m}&anio=${y}`;
+  // La búsqueda se conserva al moverse de mes.
+  function periodHref(m: number, y: number, conBusqueda = true) {
+    const base = `/backoffice/administraciones/liquidaciones?mes=${m}&anio=${y}`;
+    return conBusqueda && q ? `${base}&q=${encodeURIComponent(q)}` : base;
   }
 
   const prev = month === 1 ? { m: 12, y: year - 1 } : { m: month - 1, y: year };
@@ -80,6 +84,7 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
             month={month}
             year={year}
             basePath="/backoffice/administraciones/liquidaciones"
+            q={q}
           />
 
           <Link
@@ -91,8 +96,20 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
         </div>
       </div>
 
+      <form className="mb-6 max-w-xl">
+        <input type="hidden" name="mes" value={month} />
+        <input type="hidden" name="anio" value={year} />
+        <SearchField
+          defaultValue={q}
+          clearHref={periodHref(month, year, false)}
+          placeholder="Buscar por N° de contrato, código, dirección, inquilino o propietario..."
+        />
+      </form>
+
       {payments.length === 0 ? (
-        <p className="text-sm text-muted">No hay liquidaciones para este período.</p>
+        <p className="text-sm text-muted">
+          {q ? `Ninguna liquidación de este período coincide con "${q}".` : "No hay liquidaciones para este período."}
+        </p>
       ) : (
         <div className="overflow-x-auto rounded-xl border border-border">
           <table className="w-full text-sm">
@@ -119,7 +136,10 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
                 const settlement = ownerSettlement(p.partialPayments, managementFee, netForOwner);
                 return (
                   <tr key={p.id} className="border-b border-border last:border-0 hover:bg-surface">
-                    <td className="px-4 py-3 text-muted">{p.contract.unit.propertyCode}</td>
+                    <td className="px-4 py-3 text-muted">
+                      {p.contract.unit.propertyCode}
+                      <span className="block text-[10px] text-muted/70">N° {p.contractId}</span>
+                    </td>
                     <td className="px-4 py-3">
                       <Link
                         href={`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.id}`}
@@ -127,6 +147,7 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
                       >
                         {p.contract.unit.address}
                       </Link>
+                      <span className="block text-[10px] text-muted">Inq.: {clientLabel(p.contract.tenant)}</span>
                     </td>
                     <td className="px-4 py-3 text-muted">{clientLabel(p.contract.owner)}</td>
                     <td className="px-4 py-3 text-foreground">

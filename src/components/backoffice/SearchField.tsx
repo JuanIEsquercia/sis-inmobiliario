@@ -3,11 +3,15 @@ export function SearchField({
   defaultValue,
   placeholder,
   className,
+  clearHref = "?",
 }: {
   name?: string;
   defaultValue?: string;
   placeholder: string;
   className?: string;
+  // A dónde lleva la ✕ de limpiar. Por defecto la misma página sin
+  // parámetros; Liquidaciones pasa la URL con su mes, para no perderlo.
+  clearHref?: string;
 }) {
   return (
     <div className={`relative flex items-center w-full group ${className ?? ""}`}>
@@ -28,7 +32,7 @@ export function SearchField({
       <div className="absolute right-2 flex items-center gap-1.5">
         {defaultValue && (
           <a
-            href="?"
+            href={clearHref}
             className="flex h-8 w-8 items-center justify-center rounded-xl border border-border/60 text-muted hover:bg-background hover:text-foreground transition-colors cursor-pointer text-xs font-bold"
             title="Limpiar búsqueda"
           >

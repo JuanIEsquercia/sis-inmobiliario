@@ -16,31 +16,84 @@ export function clientLabel(client: { firstName: string; lastName: string } | nu
   return client ? `${client.firstName} ${client.lastName}` : "A completar";
 }
 
+// Búsqueda de contratos de los buscadores de Administraciones (Contratos,
+// Actualizaciones, Liquidaciones). Cada palabra tiene que aparecer en
+// algún lado — así "juan perez" encuentra a Juan Pérez aunque nombre y
+// apellido estén en columnas distintas, y "perez 182" acota a esa
+// propiedad.
+//
+// Números, para que no traigan ruido (un "33" aparece adentro de muchas
+// direcciones, DNI y códigos como 233):
+//   - con prefijo "#", "N°" o "nro" → solo el N° de contrato (el id, el
+//     que se ve como "N° 83");
+//   - solos → N° de contrato o código de propiedad exactos; contra la
+//     dirección solo desde 3 cifras (alturas: "1600") y contra el DNI
+//     solo desde 6.
+const MAX_INT = 2147483647;
+const PREFIJO_NUMERO = /^(#|n[°º.]|nro\.?)/i;
+export function contractSearchWhere(query?: string): Prisma.ContractWhereInput | null {
+  // "N° 83" llega como dos palabras: el prefijo suelto se pega al número.
+  const crudas = (query ?? "").trim().split(/\s+/).filter(Boolean);
+  const tokens: { texto: string; esNumeroDeContrato: boolean }[] = [];
+  for (let i = 0; i < crudas.length; i++) {
+    let t = crudas[i];
+    const conPrefijo = PREFIJO_NUMERO.test(t);
+    if (conPrefijo) {
+      t = t.replace(PREFIJO_NUMERO, "");
+      if (t === "" && i + 1 < crudas.length) t = crudas[++i];
+    }
+    if (t) tokens.push({ texto: t, esNumeroDeContrato: conPrefijo && /^\d+$/.test(t) });
+  }
+  if (tokens.length === 0) return null;
+
+  return {
+    AND: tokens.slice(0, 6).map(({ texto: t, esNumeroDeContrato }): Prisma.ContractWhereInput => {
+      const esNumero = /^\d+$/.test(t);
+      if (esNumeroDeContrato) return Number(t) <= MAX_INT ? { id: Number(t) } : { id: -1 };
+
+      const c = { contains: t, mode: "insensitive" as const };
+      if (esNumero) {
+        const or: Prisma.ContractWhereInput[] = [{ unit: { propertyCode: { equals: t, mode: "insensitive" } } }];
+        if (Number(t) <= MAX_INT) or.push({ id: Number(t) });
+        if (t.length >= 3) or.push({ unit: { address: c } });
+        if (t.length >= 6) or.push({ tenant: { docId: c } }, { owner: { docId: c } });
+        return { OR: or };
+      }
+      return {
+        OR: [
+          { unit: { propertyCode: c } },
+          { unit: { address: c } },
+          { tenant: { firstName: c } },
+          { tenant: { lastName: c } },
+          { tenant: { docId: c } },
+          { owner: { firstName: c } },
+          { owner: { lastName: c } },
+          { owner: { docId: c } },
+        ],
+      };
+    }),
+  };
+}
+
+// Cartera (permisos) + búsqueda en un único AND: los dos filtros usan la
+// clave AND, y combinarlos con spread haría que uno pise al otro (se
+// perdería el filtro de permisos).
+function filtroCarteraYBusqueda(scope: ContractGroupScope, query?: string): Prisma.ContractWhereInput {
+  const partes = [contractGroupWhere(scope), contractSearchWhere(query)].filter(
+    (w): w is Prisma.ContractWhereInput => w !== null
+  );
+  return partes.length > 0 ? { AND: partes } : {};
+}
+
 // Solo contratos administrados: una colocación pura (isAdministered
 // false, sin liquidaciones ni indexación propia) no tiene nada que
 // gestionar acá, vive únicamente en Caja > Comisión alquileres. Sigue
 // existiendo como Contract (para el historial de la unidad) y su ficha
 // sigue siendo accesible, solo no aparece en este listado.
 export async function getContracts(scope: ContractGroupScope, query?: string) {
-  const q = query?.trim();
   return withRetry(() =>
     prisma.contract.findMany({
-      where: {
-        isAdministered: true,
-        ...(contractGroupWhere(scope) ?? {}),
-        ...(q
-          ? {
-              OR: [
-                { unit: { propertyCode: { contains: q, mode: "insensitive" } } },
-                { unit: { address: { contains: q, mode: "insensitive" } } },
-                { tenant: { firstName: { contains: q, mode: "insensitive" } } },
-                { tenant: { lastName: { contains: q, mode: "insensitive" } } },
-                { owner: { firstName: { contains: q, mode: "insensitive" } } },
-                { owner: { lastName: { contains: q, mode: "insensitive" } } },
-              ],
-            }
-          : {}),
-      },
+      where: { isAdministered: true, ...filtroCarteraYBusqueda(scope, query) },
       include: { unit: true, owner: true, tenant: true, group: true },
       orderBy: { createdAt: "desc" },
     })
@@ -388,7 +441,7 @@ export function ownerSettlement(
 // vencida no se aplicó sola, así que nunca se filtra por "ya pasó", se
 // muestra atrasada hasta que alguien la aplique (ver aplicarIndexacion,
 // que es quien recién mueve `nextIndexationDueAt` para adelante).
-export async function getContractsDueForIndexation(scope: ContractGroupScope, withinDays = 30) {
+export async function getContractsDueForIndexation(scope: ContractGroupScope, withinDays = 30, query?: string) {
   const now = new Date();
   const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const limit = new Date(startOfToday);
@@ -399,7 +452,7 @@ export async function getContractsDueForIndexation(scope: ContractGroupScope, wi
       where: {
         status: "ACTIVO",
         nextIndexationDueAt: { lte: limit },
-        ...(contractGroupWhere(scope) ?? {}),
+        ...filtroCarteraYBusqueda(scope, query),
       },
       include: { unit: true, tenant: true, owner: true, indexType: true },
       orderBy: { nextIndexationDueAt: "asc" },
@@ -414,7 +467,7 @@ export async function getContractsDueForIndexation(scope: ContractGroupScope, wi
 // cortes antes del vencimiento real. Es donde conviene decidir/revisar
 // si la eventual renovación va a cobrar comisión (ver
 // actualizarRenovacionEsperada).
-export async function getContractsNearingEnd(scope: ContractGroupScope, withinDays = 60) {
+export async function getContractsNearingEnd(scope: ContractGroupScope, withinDays = 60, query?: string) {
   const now = new Date();
   const startOfToday = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()));
   const limit = new Date(startOfToday);
@@ -425,7 +478,7 @@ export async function getContractsNearingEnd(scope: ContractGroupScope, withinDa
       where: {
         status: "ACTIVO",
         endDate: { gte: startOfToday, lte: limit },
-        ...(contractGroupWhere(scope) ?? {}),
+        ...filtroCarteraYBusqueda(scope, query),
       },
       include: { unit: true, tenant: true, owner: true },
       orderBy: { endDate: "asc" },
@@ -435,10 +488,10 @@ export async function getContractsNearingEnd(scope: ContractGroupScope, withinDa
 
 // Todas las liquidaciones de un período (mes/año), cruzando todos los
 // contratos — para la vista mensual de Liquidaciones.
-export async function getPaymentsForPeriod(scope: ContractGroupScope, periodMonth: number, periodYear: number) {
+export async function getPaymentsForPeriod(scope: ContractGroupScope, periodMonth: number, periodYear: number, query?: string) {
   return withRetry(() =>
     prisma.payment.findMany({
-      where: { periodMonth, periodYear, contract: contractGroupWhere(scope) ?? undefined },
+      where: { periodMonth, periodYear, contract: filtroCarteraYBusqueda(scope, query) },
       include: {
         items: { include: { concept: true } },
         contract: { include: { unit: true, owner: true, tenant: true } },

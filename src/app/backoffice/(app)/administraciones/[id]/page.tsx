@@ -197,7 +197,7 @@ export default async function ContractDetailPage({ params }: PageProps) {
             <Link href={`/backoffice/historial/${contract.unit.id}`} className="hover:underline font-semibold text-accent">
               Código {contract.unit.propertyCode}
             </Link>{" "}
-            ·{" "}
+            · <span>Contrato N° {contract.id}</span> ·{" "}
             <span>
               Inquilino:{" "}
               {contract.tenant ? (
