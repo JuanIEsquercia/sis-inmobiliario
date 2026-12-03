@@ -175,14 +175,14 @@ export default async function PropiedadesPage({ searchParams }: PageProps) {
       )}
 
       {totalPages > 1 && (
-        <nav className="mt-12 flex items-center justify-center gap-2 text-sm font-medium">
+        <nav aria-label="Paginación" className="mt-10 sm:mt-12 flex flex-wrap items-center justify-center gap-1.5 sm:gap-2 text-sm font-medium">
           {Array.from({ length: totalPages }, (_, i) => i + 1).map((p) => (
             <Link
               key={p}
               href={buildPageHref(sp, p)}
-              className={`rounded-xl px-4 py-2 transition-all duration-200 cursor-pointer ${
+              className={`min-w-9 text-center rounded-xl px-3 py-1.5 sm:px-4 sm:py-2 transition-all duration-200 cursor-pointer tabular-nums ${
                 p === page
-                  ? "bg-accent text-accent-foreground shadow-md shadow-accent/10 scale-95"
+                  ? "bg-accent text-accent-foreground shadow-md shadow-accent/10"
                   : "border border-border/60 bg-surface text-foreground hover:border-accent/40 hover:text-accent"
               }`}
             >

@@ -81,11 +81,12 @@ export function GlobalSearch() {
 
   return (
     <>
-      {/* Botón Trigger en el Header de Ancho Ampliado y Efecto Premium */}
+      {/* Botón Trigger en el Header: ícono compacto en celular para no desbordar la barra */}
       <button
         type="button"
         onClick={open}
-        className="group relative flex h-10 sm:h-11 w-44 sm:w-64 md:w-80 lg:w-[22rem] items-center justify-between gap-3 rounded-2xl border border-border/80 bg-surface/80 px-3.5 text-xs text-muted shadow-xs transition-all duration-300 hover:border-accent/40 hover:bg-surface hover:shadow-md hover:shadow-accent/5 cursor-pointer ring-1 ring-white/5"
+        aria-label="Buscar en el sistema"
+        className="group relative flex h-9 w-9 sm:h-10 sm:w-56 md:w-72 lg:w-[22rem] items-center justify-center sm:justify-between gap-2.5 rounded-xl sm:rounded-2xl border border-border/80 bg-surface/80 px-0 sm:px-3.5 text-xs text-muted shadow-xs transition-all duration-300 hover:border-accent/40 hover:bg-surface hover:shadow-md hover:shadow-accent/5 cursor-pointer ring-1 ring-white/5 shrink-0"
       >
         <div className="flex items-center gap-2.5 min-w-0">
           <svg
@@ -98,7 +99,7 @@ export function GlobalSearch() {
             <circle cx="11" cy="11" r="8" />
             <path strokeLinecap="round" d="m21 21-4.3-4.3" />
           </svg>
-          <span className="truncate font-semibold text-foreground/80 group-hover:text-foreground text-xs sm:text-sm">
+          <span className="hidden sm:inline truncate font-semibold text-foreground/80 group-hover:text-foreground text-xs sm:text-sm">
             Buscar en el sistema…
           </span>
         </div>
