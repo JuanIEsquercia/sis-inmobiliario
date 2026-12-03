@@ -211,30 +211,57 @@ function Seccion({ titulo, nota, children }: { titulo: string; nota?: string; ch
 function Tabla({ columnas, filas, vacio }: { columnas: string[]; filas: React.ReactNode[][]; vacio: string }) {
   if (filas.length === 0) return <p className="text-sm text-muted">{vacio}</p>;
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-            {columnas.map((c, i) => (
-              <th key={c} className={`px-3 py-2 font-semibold ${i > 0 ? "text-right" : ""}`}>
-                {c}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {filas.map((fila, i) => (
-            <tr key={i} className="border-b border-border/60 last:border-0">
-              {fila.map((celda, j) => (
-                <td key={j} className={`px-3 py-2 text-foreground ${j > 0 ? "text-right tabular-nums" : ""}`}>
-                  {celda}
-                </td>
+    <>
+      {/* Vista móvil: tarjetas compactas con clave/valor */}
+      <div className="grid grid-cols-1 gap-2.5 md:hidden">
+        {filas.map((fila, i) => (
+          <div
+            key={i}
+            className="rounded-xl border border-border/60 bg-background/50 p-3.5 text-sm space-y-2"
+          >
+            <div className="font-semibold text-foreground break-words">{fila[0]}</div>
+            {fila.length > 1 && (
+              <div className="grid grid-cols-2 gap-x-3 gap-y-1.5 border-t border-border/40 pt-2 text-xs">
+                {fila.slice(1).map((celda, j) => (
+                  <div key={j} className="flex flex-col">
+                    <span className="text-[10px] font-semibold uppercase tracking-wider text-muted">
+                      {columnas[j + 1] || "Valor"}
+                    </span>
+                    <span className="font-semibold text-foreground tabular-nums">{celda}</span>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+
+      {/* Vista desktop: tabla */}
+      <div className="hidden md:block overflow-x-auto rounded-xl border border-border/50">
+        <table className="bo-table">
+          <thead>
+            <tr>
+              {columnas.map((c, i) => (
+                <th key={c} className={i > 0 ? "text-right" : ""}>
+                  {c}
+                </th>
               ))}
             </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+          </thead>
+          <tbody>
+            {filas.map((fila, i) => (
+              <tr key={i}>
+                {fila.map((celda, j) => (
+                  <td key={j} className={`text-foreground ${j > 0 ? "text-right tabular-nums" : ""}`}>
+                    {celda}
+                  </td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 

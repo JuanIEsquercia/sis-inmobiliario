@@ -5,6 +5,7 @@ import type { Coincidencia } from "@/lib/vinculacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { SubmitButton } from "@/components/backoffice/SubmitButton";
 import { EstadoPropiedadBadge } from "@/components/backoffice/EstadoPropiedadBadge";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { desvincularUnidad, vincularCoincidentes, vincularUnidad } from "../actions";
 
 const COINCIDENCIA: Record<Coincidencia, { label: string; clase: string }> = {
@@ -68,74 +69,146 @@ export default async function VincularHistorialPage() {
         return (
           <section key={estado} className="mb-8">
             <h2 className="mb-2 text-base font-semibold text-foreground">{ESTADO[estado]} ({grupo.length})</h2>
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                    <th className="px-3 py-2.5">Historial</th>
-                    <th className="px-3 py-2.5">Ficha</th>
-                    <th className="px-3 py-2.5">Dirección</th>
-                    <th className="px-3 py-2.5"></th>
-                  </tr>
-                </thead>
-                <tbody>
+            <ResponsiveDataGrid
+              breakpoint="lg"
+              mobileCards={
+                <>
                   {grupo.map(({ unidad: u, ficha, coincidencia, unidadesDeLaFicha }) => (
-                    <tr key={u.id} className="border-b border-border last:border-0 align-top">
-                      <td className="px-3 py-2">
-                        <Link href={`/backoffice/historial/${u.id}`} className="font-medium text-foreground hover:underline">{u.address}</Link>
-                        <span className="block text-xs text-muted">
-                          código {u.propertyCode} · {u._count.contracts} contrato(s), {u._count.sales} venta(s), {u._count.appraisals} tasación(es)
-                        </span>
-                      </td>
-                      <td className="px-3 py-2">
-                        {ficha ? (
-                          <>
-                            <Link href={`/backoffice/propiedades/${ficha.id}`} className="font-medium text-foreground hover:underline">
+                    <div
+                      key={u.id}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                    >
+                      <div className="space-y-2">
+                        <div>
+                          <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">Historial</span>
+                          <Link href={`/backoffice/historial/${u.id}`} className="text-sm font-bold text-foreground hover:text-accent">
+                            {u.address}
+                          </Link>
+                          <span className="block text-xs text-muted">
+                            código {u.propertyCode} · {u._count.contracts} cont., {u._count.sales} vent., {u._count.appraisals} tas.
+                          </span>
+                        </div>
+
+                        {ficha && (
+                          <div className="rounded-xl border border-border/50 bg-background/50 p-3 space-y-1">
+                            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">Ficha</span>
+                            <Link href={`/backoffice/propiedades/${ficha.id}`} className="block text-xs font-semibold text-foreground hover:underline">
                               {ficha.code} · {ficha.address ?? ficha.contentTitle ?? ficha.title}
                             </Link>
-                            <span className="mt-1 flex flex-wrap items-center gap-2">
+                            <div className="flex flex-wrap items-center gap-2 pt-0.5">
                               <EstadoPropiedadBadge estado={ficha.status} />
-                              <span className="text-xs text-muted">{ficha.propertyType}</span>
+                              <span className="text-[11px] text-muted">{ficha.propertyType}</span>
                               {unidadesDeLaFicha > (estado === "vinculada" ? 1 : 0) && (
-                                <span className="text-xs text-muted">
-                                  · ya tiene {estado === "vinculada" ? unidadesDeLaFicha - 1 : unidadesDeLaFicha} unidad(es) más
+                                <span className="text-[11px] text-muted">
+                                  · +{estado === "vinculada" ? unidadesDeLaFicha - 1 : unidadesDeLaFicha} u.
                                 </span>
                               )}
-                            </span>
-                          </>
-                        ) : (
-                          <span className="text-muted">—</span>
-                        )}
-                      </td>
-                      <td className={`px-3 py-2 text-xs font-semibold ${ficha ? COINCIDENCIA[coincidencia].clase : "text-muted"}`}>
-                        {ficha ? COINCIDENCIA[coincidencia].label : ""}
-                      </td>
-                      <td className="px-3 py-2 text-right">
-                        {estado === "para-vincular" && ficha && (
-                          <div className="flex flex-col items-end gap-1.5">
-                            {coincidencia === "distinta" && (
-                              <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, false)} mensajeExito="Vinculada">
-                                <SubmitButton className={botonChico}>Vincular conservando la del Historial (unidad exacta)</SubmitButton>
-                              </ActionForm>
-                            )}
-                            <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, true)} mensajeExito="Vinculada">
-                              <SubmitButton className={botonChico}>
-                                {coincidencia === "distinta" ? "Vincular con la dirección de la ficha" : "Vincular"}
-                              </SubmitButton>
-                            </ActionForm>
+                            </div>
+                            <p className={`pt-1 text-xs font-semibold ${COINCIDENCIA[coincidencia].clase}`}>
+                              {COINCIDENCIA[coincidencia].label}
+                            </p>
                           </div>
                         )}
-                        {estado === "vinculada" && (
-                          <ActionForm action={desvincularUnidad.bind(null, u.id)} mensajeExito="Desvinculada">
-                            <SubmitButton className={botonChico}>Desvincular</SubmitButton>
-                          </ActionForm>
-                        )}
-                      </td>
-                    </tr>
+                      </div>
+
+                      {((estado === "para-vincular" && ficha) || estado === "vinculada") && (
+                        <div className="flex flex-col gap-2 border-t border-border/40 pt-3">
+                          {estado === "para-vincular" && ficha && (
+                            <>
+                              {coincidencia === "distinta" && (
+                                <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, false)} mensajeExito="Vinculada">
+                                  <SubmitButton className={`${botonChico} w-full py-2`}>
+                                    Vincular conservando la del Historial (unidad exacta)
+                                  </SubmitButton>
+                                </ActionForm>
+                              )}
+                              <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, true)} mensajeExito="Vinculada">
+                                <SubmitButton className={`${botonChico} w-full py-2`}>
+                                  {coincidencia === "distinta" ? "Vincular con la dirección de la ficha" : "Vincular"}
+                                </SubmitButton>
+                              </ActionForm>
+                            </>
+                          )}
+                          {estado === "vinculada" && (
+                            <ActionForm action={desvincularUnidad.bind(null, u.id)} mensajeExito="Desvinculada">
+                              <SubmitButton className={`${botonChico} w-full py-2`}>Desvincular</SubmitButton>
+                            </ActionForm>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   ))}
-                </tbody>
-              </table>
-            </div>
+                </>
+              }
+              table={
+                <table className="bo-table">
+                  <thead>
+                    <tr>
+                      <th>Historial</th>
+                      <th>Ficha</th>
+                      <th>Dirección</th>
+                      <th />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {grupo.map(({ unidad: u, ficha, coincidencia, unidadesDeLaFicha }) => (
+                      <tr key={u.id} className="align-top">
+                        <td>
+                          <Link href={`/backoffice/historial/${u.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">{u.address}</Link>
+                          <span className="block text-xs text-muted">
+                            código {u.propertyCode} · {u._count.contracts} contrato(s), {u._count.sales} venta(s), {u._count.appraisals} tasación(es)
+                          </span>
+                        </td>
+                        <td>
+                          {ficha ? (
+                            <>
+                              <Link href={`/backoffice/propiedades/${ficha.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">
+                                {ficha.code} · {ficha.address ?? ficha.contentTitle ?? ficha.title}
+                              </Link>
+                              <span className="mt-1 flex flex-wrap items-center gap-2">
+                                <EstadoPropiedadBadge estado={ficha.status} />
+                                <span className="text-xs text-muted">{ficha.propertyType}</span>
+                                {unidadesDeLaFicha > (estado === "vinculada" ? 1 : 0) && (
+                                  <span className="text-xs text-muted">
+                                    · ya tiene {estado === "vinculada" ? unidadesDeLaFicha - 1 : unidadesDeLaFicha} unidad(es) más
+                                  </span>
+                                )}
+                              </span>
+                            </>
+                          ) : (
+                            <span className="text-muted">—</span>
+                          )}
+                        </td>
+                        <td className={`text-xs font-semibold ${ficha ? COINCIDENCIA[coincidencia].clase : "text-muted"}`}>
+                          {ficha ? COINCIDENCIA[coincidencia].label : ""}
+                        </td>
+                        <td className="text-right">
+                          {estado === "para-vincular" && ficha && (
+                            <div className="flex flex-col items-end gap-1.5">
+                              {coincidencia === "distinta" && (
+                                <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, false)} mensajeExito="Vinculada">
+                                  <SubmitButton className={botonChico}>Vincular conservando la del Historial (unidad exacta)</SubmitButton>
+                                </ActionForm>
+                              )}
+                              <ActionForm action={vincularUnidad.bind(null, u.id, ficha.id, true)} mensajeExito="Vinculada">
+                                <SubmitButton className={botonChico}>
+                                  {coincidencia === "distinta" ? "Vincular con la dirección de la ficha" : "Vincular"}
+                                </SubmitButton>
+                              </ActionForm>
+                            </div>
+                          )}
+                          {estado === "vinculada" && (
+                            <ActionForm action={desvincularUnidad.bind(null, u.id)} mensajeExito="Desvinculada">
+                              <SubmitButton className={botonChico}>Desvincular</SubmitButton>
+                            </ActionForm>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              }
+            />
           </section>
         );
       })}

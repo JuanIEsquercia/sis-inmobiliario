@@ -18,6 +18,8 @@ import {
 } from "@/lib/dashboard";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
 import { ScrollLink } from "@/components/backoffice/ScrollLink";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
 
 const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 0 });
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
@@ -320,54 +322,143 @@ export default async function BackofficeDashboard() {
             ordenado por lo más atrasado primero. El cronograma completo de cada contrato u operación está en su
             propia ficha.
           </p>
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                  <th className="px-4 py-3">Tipo</th>
-                  <th className="px-4 py-3">Propiedad</th>
-                  <th className="px-4 py-3">Detalle</th>
-                  <th className="px-4 py-3">Vencimiento</th>
-                  <th className="px-4 py-3">Monto</th>
-                  <th className="px-4 py-3"></th>
-                </tr>
-              </thead>
-              <tbody>
+          <ResponsiveDataGrid
+            breakpoint="lg"
+            mobileCards={
+              <>
                 {visiblePendingList.map((item) => {
                   const badge = pendingTypeBadge[item.type];
-                  return (
-                    <tr key={`${item.type}-${item.id}`} className="border-b border-border last:border-0 hover:bg-surface">
-                      <td className="px-4 py-3">
-                        <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
-                          badge.variant === "accent" ? "bg-accent/10 text-accent border-accent/20"
-                          : badge.variant === "warning" ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                          : badge.variant === "danger" ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                  const badgeNode = (
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                        badge.variant === "accent"
+                          ? "bg-accent/10 text-accent border-accent/20"
+                          : badge.variant === "warning"
+                          ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                          : badge.variant === "danger"
+                          ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
                           : "bg-muted/10 text-muted border-border/50"
-                        }`}>
-                          {pendingTypeLabels[item.type]}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-medium text-foreground">{item.label}</td>
-                      <td className="px-4 py-3 text-muted">{item.sublabel}</td>
-                      <td className="px-4 py-3">
-                        <span className={item.isOverdue ? "font-semibold text-rose-600 dark:text-rose-400" : "text-muted"}>
-                          {fmtDate.format(item.dueDate)}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 font-semibold text-foreground">
-                        {item.currency} {fmtMoney(item.amount)}
-                      </td>
-                      <td className="px-4 py-3">
-                        <Link href={item.href} className="text-xs font-semibold text-accent hover:underline">
-                          Ver →
-                        </Link>
-                      </td>
-                    </tr>
+                      }`}
+                    >
+                      {pendingTypeLabels[item.type]}
+                    </span>
+                  );
+
+                  return (
+                    <div
+                      key={`${item.type}-${item.id}`}
+                      className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                    >
+                      <div className="space-y-1.5">
+                        <div className="flex items-start justify-between gap-2">
+                          <Link
+                            href={item.href}
+                            className="text-sm font-bold text-foreground hover:text-accent leading-snug"
+                          >
+                            {item.label}
+                          </Link>
+                          {badgeNode}
+                        </div>
+                        <p className="text-xs text-muted line-clamp-1">{item.sublabel}</p>
+                      </div>
+
+                      <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-3">
+                        <div className="tabular-nums">
+                          <span
+                            className={`block text-[11px] ${
+                              item.isOverdue ? "font-semibold text-rose-600 dark:text-rose-400" : "text-muted"
+                            }`}
+                          >
+                            Vence: {fmtDate.format(item.dueDate)}
+                          </span>
+                          <span className="text-base font-bold text-foreground">
+                            {item.currency} {fmtMoney(item.amount)}
+                          </span>
+                        </div>
+
+                        <MobileDetailModal
+                          title={item.label}
+                          subtitle={item.sublabel}
+                          badge={badgeNode}
+                          triggerLabel="Detalle"
+                        >
+                          <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                            <DetailRow label="Tipo" value={pendingTypeLabels[item.type]} />
+                            <DetailRow label="Propiedad" value={item.label} />
+                            <DetailRow label="Detalle" value={item.sublabel} />
+                            <DetailRow
+                              label="Vencimiento"
+                              value={
+                                <span className={item.isOverdue ? "font-bold text-rose-600 dark:text-rose-400" : ""}>
+                                  {fmtDate.format(item.dueDate)}
+                                  {item.isOverdue ? " (atrasado)" : ""}
+                                </span>
+                              }
+                            />
+                            <DetailRow label="Monto" value={`${item.currency} ${fmtMoney(item.amount)}`} highlight />
+                          </div>
+                          <Link
+                            href={item.href}
+                            className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
+                          >
+                            Ir a la operación →
+                          </Link>
+                        </MobileDetailModal>
+                      </div>
+                    </div>
                   );
                 })}
-              </tbody>
-            </table>
-          </div>
+              </>
+            }
+            table={
+              <table className="bo-table">
+                <thead>
+                  <tr>
+                    <th>Tipo</th>
+                    <th>Propiedad</th>
+                    <th>Detalle</th>
+                    <th>Vencimiento</th>
+                    <th>Monto</th>
+                    <th />
+                  </tr>
+                </thead>
+                <tbody>
+                  {visiblePendingList.map((item) => {
+                    const badge = pendingTypeBadge[item.type];
+                    return (
+                      <tr key={`${item.type}-${item.id}`}>
+                        <td>
+                          <span className={`rounded-full border px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider ${
+                            badge.variant === "accent" ? "bg-accent/10 text-accent border-accent/20"
+                            : badge.variant === "warning" ? "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                            : badge.variant === "danger" ? "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                            : "bg-muted/10 text-muted border-border/50"
+                          }`}>
+                            {pendingTypeLabels[item.type]}
+                          </span>
+                        </td>
+                        <td className="font-semibold text-foreground">{item.label}</td>
+                        <td className="text-muted">{item.sublabel}</td>
+                        <td className="whitespace-nowrap">
+                          <span className={item.isOverdue ? "font-semibold text-rose-600 dark:text-rose-400" : "text-muted"}>
+                            {fmtDate.format(item.dueDate)}
+                          </span>
+                        </td>
+                        <td className="font-semibold text-foreground whitespace-nowrap">
+                          {item.currency} {fmtMoney(item.amount)}
+                        </td>
+                        <td className="text-right whitespace-nowrap">
+                          <Link href={item.href} className="text-xs font-semibold text-accent hover:underline">
+                            Ver →
+                          </Link>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            }
+          />
         </div>
       )}
     </div>

@@ -202,9 +202,25 @@ dialog[open] {
   inset: 0;
   margin: auto;
   z-index: 50;
-  max-height: 90vh;
+  max-height: 90dvh;
   overflow-y: auto;
   animation: dialog-appear 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+/* En celular, los <dialog> nativos se comportan como hoja inferior cómoda */
+@media (max-width: 639px) {
+  dialog[open] {
+    inset: auto 0 0 0;
+    margin: 0;
+    width: 100% !important;
+    max-width: 100% !important;
+    max-height: 88dvh;
+    border-bottom-left-radius: 0 !important;
+    border-bottom-right-radius: 0 !important;
+    border-top-left-radius: 1.5rem !important;
+    border-top-right-radius: 1.5rem !important;
+    animation: sheet-slide-up 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 }
 
 dialog::backdrop {
@@ -222,6 +238,66 @@ dialog::backdrop {
     opacity: 1;
     transform: scale(1) translateY(0);
   }
+}
+
+@keyframes sheet-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.sheet-enter {
+  animation: sheet-slide-up 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (min-width: 640px) {
+  .sheet-enter {
+    animation: dialog-appear 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+.safe-pb {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+/* Estilos unificados para tablas del backoffice */
+.bo-table {
+  width: 100%;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  border-collapse: collapse;
+}
+.bo-table thead tr {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+  background: color-mix(in srgb, var(--background) 65%, transparent);
+  text-align: left;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+.bo-table th {
+  padding: 0.85rem 1rem;
+  white-space: nowrap;
+}
+.bo-table tbody tr {
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+  transition: background-color 0.15s ease;
+}
+.bo-table tbody tr:last-child {
+  border-bottom: 0;
+}
+.bo-table tbody tr:hover {
+  background: color-mix(in srgb, var(--background) 45%, transparent);
+}
+.bo-table td {
+  padding: 0.85rem 1rem;
 }
 
 /* ---------------------------------------------------------------

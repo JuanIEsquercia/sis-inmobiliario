@@ -30,6 +30,7 @@ import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton
 import { EditableAgentesCard } from "@/components/backoffice/EditableAgentesCard";
 import { EditableRenovacionCard } from "@/components/backoffice/EditableRenovacionCard";
 import { EditableActualizacionCard } from "@/components/backoffice/EditableActualizacionCard";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 
 const statusLabels: Record<string, string> = {
   BORRADOR: "Borrador",
@@ -433,43 +434,70 @@ export default async function ContractDetailPage({ params }: PageProps) {
                 </FormWithFeedback>
                 </details>
               )}
-              <div className="overflow-x-auto rounded-lg border border-border/60">
-                <table className="w-full text-sm">
-                  <thead>
-                    {/* bg-background, no bg-neutral-50: el gris fijo se quedaba
-                        claro en modo oscuro. */}
-                    <tr className="bg-background/50 border-b border-border/60 text-left text-xs uppercase tracking-wide text-muted">
-                      <th className="px-4 py-2.5 font-bold">Período</th>
-                      <th className="px-4 py-2.5 font-bold">Vence</th>
-                      <th className="px-4 py-2.5 font-bold">Total</th>
-                      <th className="px-4 py-2.5 font-bold">Estado</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-border/40 bg-surface">
+              <ResponsiveDataGrid
+                breakpoint="md"
+                mobileCards={
+                  <>
                     {contract.payments.map((p) => (
-                      <tr key={p.id} className="hover:bg-surface/60 transition-colors">
-                        <td className="px-4 py-2.5">
-                          <Link
-                            href={`/backoffice/administraciones/${contract.id}/liquidaciones/${p.id}`}
-                            className="font-semibold text-accent hover:underline"
-                          >
+                      <Link
+                        key={p.id}
+                        href={`/backoffice/administraciones/${contract.id}/liquidaciones/${p.id}`}
+                        className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface p-3.5 shadow-xs hover:border-accent/40 transition-colors"
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="text-sm font-bold text-accent">
                             {monthNames[p.periodMonth - 1]} {p.periodYear}
-                          </Link>
-                        </td>
-                        <td className="px-4 py-2.5 text-muted font-medium">{fmtDate.format(p.dueDate)}</td>
-                        <td className="px-4 py-2.5 text-foreground font-semibold">
-                          {p.currency} {paymentTotal(p.items).toLocaleString("es-AR")}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <span className={`text-xs font-semibold ${p.status === "PAGADO" ? "text-emerald-700" : "text-muted"}`}>
-                            {p.saldadaPreSistema ? "Saldada (antes del sistema)" : paymentStatusLabels[p.status]}
                           </span>
-                        </td>
-                      </tr>
+                          <span className={`text-xs font-semibold ${p.status === "PAGADO" ? "text-emerald-700 dark:text-emerald-400" : "text-muted"}`}>
+                            {p.saldadaPreSistema ? "Saldada (pre-sistema)" : paymentStatusLabels[p.status]}
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-2 text-xs tabular-nums">
+                          <span className="text-muted">Vence {fmtDate.format(p.dueDate)}</span>
+                          <span className="font-bold text-foreground">
+                            {p.currency} {paymentTotal(p.items).toLocaleString("es-AR")}
+                          </span>
+                        </div>
+                      </Link>
                     ))}
-                  </tbody>
-                </table>
-              </div>
+                  </>
+                }
+                table={
+                  <table className="bo-table">
+                    <thead>
+                      <tr>
+                        <th>Período</th>
+                        <th>Vence</th>
+                        <th>Total</th>
+                        <th>Estado</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {contract.payments.map((p) => (
+                        <tr key={p.id}>
+                          <td>
+                            <Link
+                              href={`/backoffice/administraciones/${contract.id}/liquidaciones/${p.id}`}
+                              className="font-semibold text-accent hover:underline"
+                            >
+                              {monthNames[p.periodMonth - 1]} {p.periodYear}
+                            </Link>
+                          </td>
+                          <td className="text-muted font-medium whitespace-nowrap">{fmtDate.format(p.dueDate)}</td>
+                          <td className="text-foreground font-semibold whitespace-nowrap">
+                            {p.currency} {paymentTotal(p.items).toLocaleString("es-AR")}
+                          </td>
+                          <td>
+                            <span className={`text-xs font-semibold ${p.status === "PAGADO" ? "text-emerald-700 dark:text-emerald-400" : "text-muted"}`}>
+                              {p.saldadaPreSistema ? "Saldada (antes del sistema)" : paymentStatusLabels[p.status]}
+                            </span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                }
+              />
             </div>
           )}
 

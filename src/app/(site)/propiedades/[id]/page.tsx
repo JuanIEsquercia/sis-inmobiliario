@@ -222,7 +222,7 @@ function PropertyDetail({ listing }: { listing: ListingDetail }) {
   return (
     // data-evento-propiedad: los clics medidos adentro (WhatsApp,
     // compartir) quedan asociados a esta propiedad (ver MetricasSitio).
-    <div data-evento-propiedad={listing.id} className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10 space-y-8">
+    <div data-evento-propiedad={listing.id} className="mx-auto max-w-6xl px-4 pt-6 pb-24 sm:px-6 sm:pt-10 lg:pb-12 space-y-8">
       <RegistrarVistaFicha listingId={listing.id} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(structuredListing) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(structuredBreadcrumb) }} />
@@ -565,6 +565,30 @@ function PropertyDetail({ listing }: { listing: ListingDetail }) {
               </p>
             )}
           </aside>
+        </div>
+      </div>
+
+      {/* Barra fija inferior en móvil/tablet (< lg) para consultar sin scrollear */}
+      <div className="lg:hidden fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-surface/95 backdrop-blur-md px-4 pt-2.5 pb-2.5 shadow-[0_-8px_24px_-12px_rgba(0,0,0,0.16)] safe-pb">
+        <div className="mx-auto flex max-w-xl items-center justify-between gap-3">
+          <div className="min-w-0">
+            <span className="block text-[10px] font-bold uppercase tracking-wider text-muted">Precio</span>
+            <span className="block truncate text-base font-extrabold tracking-tight text-accent tabular-nums">
+              {formatPrice(listing)}
+            </span>
+          </div>
+          <a
+            href={toWhatsAppLink(AGENCY_PHONE, whatsappMessage)}
+            data-evento="whatsapp"
+            target="_blank"
+            rel="noreferrer"
+            className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-xs font-bold text-white shadow-md shadow-emerald-600/20 hover:bg-emerald-700 active:scale-[0.98] transition-all"
+          >
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor">
+              <path d="M.057 24l1.687-6.163c-1.041-1.804-1.588-3.849-1.587-5.946.003-6.556 5.338-11.891 11.893-11.891 3.181.001 6.167 1.24 8.413 3.488 2.245 2.248 3.481 5.236 3.48 8.414-.003 6.557-5.338 11.892-11.893 11.892-1.99-.001-3.951-.5-5.688-1.448l-6.305 1.654zm6.597-3.807c1.676.995 3.276 1.591 5.392 1.592 5.448 0 9.886-4.434 9.889-9.885.002-5.462-4.415-9.89-9.881-9.892-5.452 0-9.887 4.434-9.889 9.884-.001 2.225.651 3.891 1.746 5.634l-1.143 4.174 4.286-1.124z" />
+            </svg>
+            <span>WhatsApp</span>
+          </a>
         </div>
       </div>
     </div>
