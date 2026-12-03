@@ -6,6 +6,8 @@ import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTa
 import { IndexacionPercentField } from "@/components/backoffice/IndexacionPercentField";
 import { RentCalculatorEmbed } from "@/components/RentCalculatorEmbed";
 import { SearchField } from "@/components/backoffice/SearchField";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
 import { actualizarRenovacionEsperada, aplicarIndexacion, aplicarActualizacionAutomatica, actualizarIndicesAhora } from "../actions";
 import { getEstadoIndices, getPropuestas } from "@/lib/actualizaciones";
 import { claveFecha, mesesIPCIncluidos } from "@/lib/indices";
@@ -72,23 +74,117 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
           </option>
         ))}
       </select>
-      <button type="submit" className="rounded-lg bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground hover:bg-accent-strong">
+      <button type="submit" className="rounded-lg bg-accent px-2.5 py-1 text-xs font-bold text-accent-foreground hover:bg-accent-strong cursor-pointer">
         Aplicar
       </button>
     </ActionForm>
   );
 
-  return (
-    <div>
-      <AdministracionesTabs active="actualizaciones" />
-      <h1 id="actualizaciones-atrasadas" className="mb-2 text-xl font-semibold text-foreground scroll-mt-6">Actualizaciones</h1>
-      <p className="mb-4 text-sm text-muted">
-        Contratos que actualizan el alquiler en los próximos 30 días — las ya vencidas y sin aplicar quedan arriba,
-        marcadas como atrasadas, hasta que se apliquen. Los contratos por ICL o IPC traen el aumento calculado con los
-        índices oficiales; se aplica con el botón, después de revisarlo.
-      </p>
+  const renderAplicarActualizacion = (c: (typeof contracts)[number]) => {
+    const pc = propuestas.get(c.id);
+    if (!pc) return formManual(c);
+    const p = pc.propuesta;
+    const manual = (
+      <details className="mt-1.5">
+        <summary className="cursor-pointer text-[11px] text-muted hover:text-foreground">Cargar % a mano</summary>
+        <div className="mt-1.5">{formManual(c)}</div>
+      </details>
+    );
+    if (p.estado === "faltaIndice") {
+      return (
+        <div className="text-xs">
+          <span className="text-muted">
+            Esperando{" "}
+            {p.faltan
+              .map((f) => (p.codigo === "IPC" ? `IPC de ${fmtMesUTC.format(f)}` : `ICL del ${fmtDateUTC.format(f)}`))
+              .join(" y ")}
+            {p.codigo === "IPC" && " (el INDEC lo publica a mediados del mes siguiente)"}
+          </span>
+          {manual}
+        </div>
+      );
+    }
+    const detalle: DetalleActualizacion = {
+      codigo: p.codigo,
+      propertyCode: c.unit.propertyCode,
+      currency: c.currency,
+      montoActual: c.rentAmount.toString(),
+      montoNuevo: p.montoNuevo,
+      porcentaje: p.porcentaje,
+      coeficiente: p.coeficiente,
+      inicioPeriodo: p.inicioPeriodo.toISOString(),
+      fechaAjuste: p.fechaAjuste.toISOString(),
+      base: { fecha: p.base.fecha.toISOString(), valor: p.base.valor },
+      final: { fecha: p.final.fecha.toISOString(), valor: p.final.valor },
+      mesesIPC: p.codigo === "IPC" ? mesesIPCIncluidos(p.base.fecha, p.final.fecha).map((m) => m.toISOString()) : [],
+      cobradasSinActualizar: pc.cobradasSinActualizar.map(
+        (x) => `${String(x.periodMonth).padStart(2, "0")}/${x.periodYear} (${x.status.toLowerCase()})`
+      ),
+    };
+    return (
+      <div className="text-xs">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-foreground tabular-nums">
+            <strong>+{p.porcentaje}%</strong> → {c.currency} {Number(p.montoNuevo).toLocaleString("es-AR")}
+          </span>
+          <AplicarActualizacionDialog
+            action={aplicarActualizacionAutomatica.bind(null, c.id, claveFecha(p.fechaAjuste))}
+            detalle={detalle}
+          />
+        </div>
+        {pc.cobradasSinActualizar.length > 0 && (
+          <span className="mt-1 block text-[10px] text-accent">
+            {pc.cobradasSinActualizar.length} liquidación(es) ya cobradas con el monto anterior
+          </span>
+        )}
+        {manual}
+      </div>
+    );
+  };
 
-      <div className="mb-6 flex flex-wrap items-center gap-x-6 gap-y-2 rounded-xl border border-border bg-surface/30 px-4 py-3 text-xs">
+  const renderRenovacionControl = (c: (typeof nearingEnd)[number]) =>
+    canEdit ? (
+      <ActionForm
+        mensajeExito="Renovación actualizada"
+        action={actualizarRenovacionEsperada.bind(null, c.id)}
+        className="flex items-center gap-1.5"
+      >
+        <select
+          name="renewalCommissionExpected"
+          defaultValue={
+            c.renewalCommissionExpected === true ? "true" : c.renewalCommissionExpected === false ? "false" : ""
+          }
+          className="field py-1.5 text-xs"
+        >
+          <option value="">A confirmar</option>
+          <option value="true">Sí</option>
+          <option value="false">No</option>
+        </select>
+        <button type="submit" className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs font-medium hover:bg-surface cursor-pointer">
+          Guardar
+        </button>
+      </ActionForm>
+    ) : (
+      <span className="text-muted">
+        {c.renewalCommissionExpected === true ? "Sí" : c.renewalCommissionExpected === false ? "No" : "A confirmar"}
+      </span>
+    );
+
+  return (
+    <div className="space-y-8">
+      <div>
+        <AdministracionesTabs active="actualizaciones" />
+        <h1 id="actualizaciones-atrasadas" className="text-xl sm:text-2xl font-bold tracking-tight text-foreground scroll-mt-6">
+          Actualizaciones
+        </h1>
+        <p className="mt-1 text-xs sm:text-sm text-muted">
+          Contratos que actualizan el alquiler en los próximos 30 días — las ya vencidas y sin aplicar quedan arriba,
+          marcadas como atrasadas, hasta que se apliquen. Los contratos por ICL o IPC traen el aumento calculado con los
+          índices oficiales; se aplica con el botón, después de revisarlo.
+        </p>
+      </div>
+
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-2.5 rounded-2xl border border-border/60 bg-surface px-4 py-3.5 text-xs shadow-xs">
         {["ICL", "IPC"].map((codigo) => {
           const e = estadoIndices.find((x) => x.codigo === codigo);
           return (
@@ -103,34 +199,115 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
           );
         })}
         {canIndexar && (
-          <ActionForm mensajeExito="Índices actualizados" action={actualizarIndicesAhora} className="ml-auto">
-            <button type="submit" className="rounded-lg border border-border px-2.5 py-1 text-xs font-semibold hover:bg-surface cursor-pointer">
+          <ActionForm mensajeExito="Índices actualizados" action={actualizarIndicesAhora} className="sm:ml-auto">
+            <button type="submit" className="rounded-xl border border-border bg-background/70 px-3 py-1.5 text-xs font-semibold hover:bg-surface cursor-pointer transition-colors">
               Actualizar índices ahora
             </button>
           </ActionForm>
         )}
       </div>
 
-      <form className="mb-6 max-w-xl">
+      <form className="max-w-xl">
         <SearchField defaultValue={q} placeholder="Buscar por N° de contrato, código, dirección, inquilino o propietario..." />
       </form>
 
-      {contracts.length === 0 ? (
-        <p className="text-sm text-muted">
-          {q ? `Ninguna actualización pendiente coincide con "${q}".` : "No hay actualizaciones pendientes en los próximos 30 días."}
-        </p>
-      ) : (
-        <div className="mb-10 overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-sm">
+      <ResponsiveDataGrid
+        isEmpty={contracts.length === 0}
+        emptyMessage={
+          q ? `Ninguna actualización pendiente coincide con "${q}".` : "No hay actualizaciones pendientes en los próximos 30 días."
+        }
+        breakpoint="xl"
+        mobileCards={
+          <>
+            {contracts.map((c) => {
+              const days = daysUntil(c.nextIndexationDueAt!);
+              const isOverdue = days < 0;
+              const badge = isOverdue ? (
+                <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
+                  Atrasada {Math.abs(days)}d
+                </span>
+              ) : (
+                <span className="shrink-0 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[10px] font-semibold text-muted">
+                  {days === 0 ? "Hoy" : `En ${days}d`}
+                </span>
+              );
+
+              return (
+                <div
+                  key={c.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        href={`/backoffice/administraciones/${c.id}`}
+                        className="text-sm font-bold text-foreground hover:text-accent leading-snug"
+                      >
+                        {c.unit.address}
+                      </Link>
+                      {badge}
+                    </div>
+                    <p className="text-xs text-muted truncate">
+                      {c.unit.propertyCode} · N° {c.id} · {clientLabel(c.tenant)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-3">
+                    <div>
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">
+                        {c.indexType?.code ?? "Sin índice"} · {fmtDateUTC.format(c.nextIndexationDueAt!)}
+                      </span>
+                      <span className="text-base font-bold text-foreground tabular-nums">
+                        {c.currency} {c.rentAmount.toString()}
+                      </span>
+                    </div>
+
+                    <MobileDetailModal
+                      title={c.unit.address}
+                      subtitle={`${c.unit.propertyCode} · Contrato N° ${c.id}`}
+                      badge={badge}
+                      triggerLabel={canIndexar ? "Actualizar" : "Detalle"}
+                    >
+                      <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                        <DetailRow label="Inquilino" value={clientLabel(c.tenant)} />
+                        <DetailRow label="Alquiler actual" value={`${c.currency} ${c.rentAmount.toString()}`} highlight />
+                        <DetailRow label="Índice" value={c.indexType?.code ?? "—"} />
+                        <DetailRow label="Fecha de ajuste" value={fmtDateUTC.format(c.nextIndexationDueAt!)} />
+                      </div>
+
+                      {canIndexar && (
+                        <div className="space-y-2 rounded-xl border border-border/50 bg-background/30 p-3.5">
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-muted">
+                            Aplicar actualización
+                          </span>
+                          {renderAplicarActualizacion(c)}
+                        </div>
+                      )}
+
+                      <Link
+                        href={`/backoffice/administraciones/${c.id}`}
+                        className="flex w-full items-center justify-center rounded-xl border border-border bg-surface px-4 py-2.5 text-xs font-bold text-foreground hover:bg-background transition-colors"
+                      >
+                        Abrir contrato
+                      </Link>
+                    </MobileDetailModal>
+                  </div>
+                </div>
+              );
+            })}
+          </>
+        }
+        table={
+          <table className="bo-table">
             <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                <th className="px-4 py-3">Código</th>
-                <th className="px-4 py-3">Unidad</th>
-                <th className="px-4 py-3">Inquilino</th>
-                <th className="px-4 py-3">Alquiler actual</th>
-                <th className="px-4 py-3">Índice</th>
-                <th className="px-4 py-3">Actualiza el</th>
-                {canIndexar && <th className="px-4 py-3">Aplicar actualización</th>}
+              <tr>
+                <th>Código</th>
+                <th>Unidad</th>
+                <th>Inquilino</th>
+                <th>Alquiler actual</th>
+                <th>Índice</th>
+                <th>Actualiza el</th>
+                {canIndexar && <th>Aplicar actualización</th>}
               </tr>
             </thead>
             <tbody>
@@ -138,22 +315,22 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                 const days = daysUntil(c.nextIndexationDueAt!);
                 const isOverdue = days < 0;
                 return (
-                  <tr key={c.id} className="border-b border-border last:border-0 hover:bg-surface">
-                    <td className="px-4 py-3 text-muted">
-                      {c.unit.propertyCode}
+                  <tr key={c.id}>
+                    <td className="text-muted">
+                      <span className="font-medium">{c.unit.propertyCode}</span>
                       <span className="block text-[10px] text-muted/70">N° {c.id}</span>
                     </td>
-                    <td className="px-4 py-3">
-                      <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
+                    <td>
+                      <Link href={`/backoffice/administraciones/${c.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">
                         {c.unit.address}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-muted">{clientLabel(c.tenant)}</td>
-                    <td className="px-4 py-3 text-foreground">
+                    <td className="text-muted">{clientLabel(c.tenant)}</td>
+                    <td className="font-semibold text-foreground whitespace-nowrap">
                       {c.currency} {c.rentAmount.toString()}
                     </td>
-                    <td className="px-4 py-3 text-muted">{c.indexType?.code ?? "—"}</td>
-                    <td className="px-4 py-3">
+                    <td className="text-muted">{c.indexType?.code ?? "—"}</td>
+                    <td className="whitespace-nowrap">
                       <span className="text-muted">{fmtDateUTC.format(c.nextIndexationDueAt!)}</span>
                       {isOverdue ? (
                         <span className="ml-2 rounded-full bg-accent-soft px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-accent">
@@ -163,156 +340,130 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                         <span className="ml-2 text-[10px] text-muted/70">({days === 0 ? "hoy" : `en ${days}d`})</span>
                       )}
                     </td>
-                    {canIndexar && (
-                      <td className="px-4 py-3">
-                        {(() => {
-                          const pc = propuestas.get(c.id);
-                          if (!pc) return formManual(c);
-                          const p = pc.propuesta;
-                          const manual = (
-                            <details className="mt-1.5">
-                              <summary className="cursor-pointer text-[10px] text-muted hover:text-foreground">Cargar % a mano</summary>
-                              <div className="mt-1.5">{formManual(c)}</div>
-                            </details>
-                          );
-                          if (p.estado === "faltaIndice") {
-                            return (
-                              <div className="text-xs">
-                                <span className="text-muted">
-                                  Esperando{" "}
-                                  {p.faltan
-                                    .map((f) => (p.codigo === "IPC" ? `IPC de ${fmtMesUTC.format(f)}` : `ICL del ${fmtDateUTC.format(f)}`))
-                                    .join(" y ")}
-                                  {p.codigo === "IPC" && " (el INDEC lo publica a mediados del mes siguiente)"}
-                                </span>
-                                {manual}
-                              </div>
-                            );
-                          }
-                          const detalle: DetalleActualizacion = {
-                            codigo: p.codigo,
-                            propertyCode: c.unit.propertyCode,
-                            currency: c.currency,
-                            montoActual: c.rentAmount.toString(),
-                            montoNuevo: p.montoNuevo,
-                            porcentaje: p.porcentaje,
-                            coeficiente: p.coeficiente,
-                            inicioPeriodo: p.inicioPeriodo.toISOString(),
-                            fechaAjuste: p.fechaAjuste.toISOString(),
-                            base: { fecha: p.base.fecha.toISOString(), valor: p.base.valor },
-                            final: { fecha: p.final.fecha.toISOString(), valor: p.final.valor },
-                            mesesIPC: p.codigo === "IPC" ? mesesIPCIncluidos(p.base.fecha, p.final.fecha).map((m) => m.toISOString()) : [],
-                            cobradasSinActualizar: pc.cobradasSinActualizar.map(
-                              (x) => `${String(x.periodMonth).padStart(2, "0")}/${x.periodYear} (${x.status.toLowerCase()})`
-                            ),
-                          };
-                          return (
-                            <div className="text-xs">
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-foreground">
-                                  <strong>+{p.porcentaje}%</strong> → {c.currency} {Number(p.montoNuevo).toLocaleString("es-AR")}
-                                </span>
-                                <AplicarActualizacionDialog
-                                  action={aplicarActualizacionAutomatica.bind(null, c.id, claveFecha(p.fechaAjuste))}
-                                  detalle={detalle}
-                                />
-                              </div>
-                              {pc.cobradasSinActualizar.length > 0 && (
-                                <span className="mt-1 block text-[10px] text-accent">
-                                  {pc.cobradasSinActualizar.length} liquidación(es) ya cobradas con el monto anterior
-                                </span>
-                              )}
-                              {manual}
-                            </div>
-                          );
-                        })()}
-                      </td>
-                    )}
+                    {canIndexar && <td>{renderAplicarActualizacion(c)}</td>}
                   </tr>
                 );
               })}
             </tbody>
           </table>
+        }
+      />
+
+      <section className="space-y-4">
+        <div>
+          <h2 id="contratos-por-vencer" className="text-lg font-bold tracking-tight text-foreground scroll-mt-6">
+            Contratos por vencer
+          </h2>
+          <p className="mt-1 text-xs sm:text-sm text-muted">
+            Vencimiento en los próximos 60 días — momento natural para decidir si la renovación va a cobrar comisión.
+          </p>
         </div>
-      )}
 
-      <h2 id="contratos-por-vencer" className="mb-2 text-lg font-semibold text-foreground scroll-mt-6">Contratos por vencer</h2>
-      <p className="mb-4 text-sm text-muted">
-        Vencimiento en los próximos 60 días — momento natural para decidir si la renovación va a cobrar comisión.
-      </p>
-
-      {nearingEnd.length === 0 ? (
-        <p className="text-sm text-muted">
-          {q ? `Ningún contrato por vencer coincide con "${q}".` : "No hay contratos por vencer en los próximos 60 días."}
-        </p>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                <th className="px-4 py-3">Código</th>
-                <th className="px-4 py-3">Unidad</th>
-                <th className="px-4 py-3">Inquilino</th>
-                <th className="px-4 py-3">Vence el</th>
-                <th className="px-4 py-3">Faltan</th>
-                <th className="px-4 py-3">¿Cobra comisión al renovar?</th>
-              </tr>
-            </thead>
-            <tbody>
-              {nearingEnd.map((c) => (
-                <tr key={c.id} className="border-b border-border last:border-0 hover:bg-surface">
-                  <td className="px-4 py-3 text-muted">
-                    {c.unit.propertyCode}
-                    <span className="block text-[10px] text-muted/70">N° {c.id}</span>
-                  </td>
-                  <td className="px-4 py-3">
-                    <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
-                      {c.unit.address}
-                    </Link>
-                  </td>
-                  <td className="px-4 py-3 text-muted">{clientLabel(c.tenant)}</td>
-                  <td className="px-4 py-3 text-muted">{fmtDate.format(c.endDate)}</td>
-                  <td className="px-4 py-3 text-foreground">{daysUntil(c.endDate)} días</td>
-                  <td className="px-4 py-3">
-                    {canEdit ? (
-                      <ActionForm mensajeExito="Renovación actualizada" action={actualizarRenovacionEsperada.bind(null, c.id)} className="flex items-center gap-1.5">
-                        <select
-                          name="renewalCommissionExpected"
-                          defaultValue={
-                            c.renewalCommissionExpected === true ? "true" : c.renewalCommissionExpected === false ? "false" : ""
-                          }
-                          className="field py-1 text-xs"
+        <ResponsiveDataGrid
+          isEmpty={nearingEnd.length === 0}
+          emptyMessage={
+            q ? `Ningún contrato por vencer coincide con "${q}".` : "No hay contratos por vencer en los próximos 60 días."
+          }
+          breakpoint="lg"
+          mobileCards={
+            <>
+              {nearingEnd.map((c) => {
+                const daysLeft = daysUntil(c.endDate);
+                return (
+                  <div
+                    key={c.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <Link
+                          href={`/backoffice/administraciones/${c.id}`}
+                          className="text-sm font-bold text-foreground hover:text-accent leading-snug"
                         >
-                          <option value="">A confirmar</option>
-                          <option value="true">Sí</option>
-                          <option value="false">No</option>
-                        </select>
-                        <button type="submit" className="rounded-lg border border-border px-2 py-1 text-xs hover:bg-surface">
-                          Guardar
-                        </button>
-                      </ActionForm>
-                    ) : (
-                      <span className="text-muted">
-                        {c.renewalCommissionExpected === true ? "Sí" : c.renewalCommissionExpected === false ? "No" : "A confirmar"}
+                          {c.unit.address}
+                        </Link>
+                        <span className="shrink-0 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[11px] font-semibold text-foreground tabular-nums">
+                          {daysLeft}d
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted truncate">
+                        {c.unit.propertyCode} · N° {c.id} · {clientLabel(c.tenant)}
+                      </p>
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-3">
+                      <span className="text-xs text-muted">
+                        Vence: <strong className="text-foreground">{fmtDate.format(c.endDate)}</strong>
                       </span>
-                    )}
-                  </td>
+                      <MobileDetailModal
+                        title={c.unit.address}
+                        subtitle={`${c.unit.propertyCode} · Contrato N° ${c.id}`}
+                        triggerLabel={canEdit ? "Gestionar" : "Detalle"}
+                      >
+                        <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                          <DetailRow label="Inquilino" value={clientLabel(c.tenant)} />
+                          <DetailRow label="Vence el" value={fmtDate.format(c.endDate)} highlight />
+                          <DetailRow label="Faltan" value={`${daysLeft} días`} />
+                        </div>
+                        <div className="space-y-2 rounded-xl border border-border/50 bg-background/30 p-3.5">
+                          <span className="block text-[11px] font-bold uppercase tracking-wider text-muted">
+                            ¿Cobra comisión al renovar?
+                          </span>
+                          {renderRenovacionControl(c)}
+                        </div>
+                        <Link
+                          href={`/backoffice/administraciones/${c.id}`}
+                          className="flex w-full items-center justify-center rounded-xl border border-border bg-surface px-4 py-2.5 text-xs font-bold text-foreground hover:bg-background transition-colors"
+                        >
+                          Abrir contrato
+                        </Link>
+                      </MobileDetailModal>
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          }
+          table={
+            <table className="bo-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Unidad</th>
+                  <th>Inquilino</th>
+                  <th>Vence el</th>
+                  <th>Faltan</th>
+                  <th>¿Cobra comisión al renovar?</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+              </thead>
+              <tbody>
+                {nearingEnd.map((c) => (
+                  <tr key={c.id}>
+                    <td className="text-muted">
+                      <span className="font-medium">{c.unit.propertyCode}</span>
+                      <span className="block text-[10px] text-muted/70">N° {c.id}</span>
+                    </td>
+                    <td>
+                      <Link href={`/backoffice/administraciones/${c.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">
+                        {c.unit.address}
+                      </Link>
+                    </td>
+                    <td className="text-muted">{clientLabel(c.tenant)}</td>
+                    <td className="text-muted whitespace-nowrap">{fmtDate.format(c.endDate)}</td>
+                    <td className="font-semibold text-foreground whitespace-nowrap">{daysUntil(c.endDate)} días</td>
+                    <td>{renderRenovacionControl(c)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          }
+        />
+      </section>
 
       {/* Calculadora de arquiler.com, embebida acá para tenerla a mano
           sin salir del sistema (no calcula nada del sistema en sí, es
-          un servicio externo). Tema y color de fondo siguen el modo
-          claro/oscuro del panel — ver RentCalculatorEmbed. El
-          overflow-x-auto es un resguardo puntual: si el contenido de
-          adentro del iframe no llega a achicarse del todo en pantallas
-          angostas, que scrollee esta tarjeta nada más, no la página
-          entera (el fix real es min-w-0 en <main>, ver BackofficeShell). */}
-      <div className="mt-10 rounded-xl border border-border bg-surface/30 p-5 shadow-xs">
+          un servicio externo). */}
+      <div className="rounded-2xl border border-border/60 bg-surface p-4 sm:p-5 shadow-xs">
         <h2 className="mb-1 text-sm font-bold uppercase tracking-wider text-muted">Calculadora de actualización</h2>
         <p className="mb-4 text-xs text-muted">Vía arquiler.com.</p>
         <div className="overflow-x-auto">

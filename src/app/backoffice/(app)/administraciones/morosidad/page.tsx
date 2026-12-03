@@ -2,6 +2,8 @@ import Link from "next/link";
 import { getMoraChargesSummary, getOverduePayments, moraBucketFor } from "@/lib/alquileres";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
 import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
 
 const monthNames = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -43,130 +45,253 @@ export default async function MorosidadPage() {
   for (const p of overdue) saldoByCurrency.set(p.currency, (saldoByCurrency.get(p.currency) ?? 0) + p.saldo);
 
   return (
-    <div>
-      <AdministracionesTabs active="morosidad" />
-      <h1 className="mb-2 text-xl font-semibold text-foreground">Morosidad</h1>
-      <p className="mb-6 text-sm text-muted">
-        Seguimiento de atrasos vigentes y de los intereses por mora cargados a lo largo del tiempo.
-      </p>
+    <div className="space-y-8">
+      <div>
+        <AdministracionesTabs active="morosidad" />
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Morosidad</h1>
+        <p className="mt-1 text-xs sm:text-sm text-muted">
+          Seguimiento de atrasos vigentes y de los intereses por mora cargados a lo largo del tiempo.
+        </p>
+      </div>
 
       {/* Seguimiento de atrasos actuales */}
-      <section className="mb-10">
-        <h2 className="mb-3 text-sm font-medium text-foreground">Atrasos vigentes</h2>
+      <section className="space-y-4">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-muted">Atrasos vigentes</h2>
 
-        <div className="mb-4 flex flex-wrap gap-3">
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 lg:grid-cols-4">
           {bucketOrder.map((bucket) => (
-            <div key={bucket} className="rounded-xl border border-border px-4 py-3 text-sm">
-              <span className="text-muted">{bucketLabels[bucket]}</span>{" "}
-              <span className="font-semibold text-foreground">{bucketCounts[bucket]}</span>
+            <div key={bucket} className="rounded-2xl border border-border/60 bg-surface px-4 py-3 shadow-xs">
+              <span className="block text-[11px] font-medium text-muted">{bucketLabels[bucket]}</span>
+              <span className="mt-0.5 block text-lg font-bold text-foreground tabular-nums">{bucketCounts[bucket]}</span>
             </div>
           ))}
-          <div className="rounded-xl border border-border px-4 py-3 text-sm">
-            <span className="text-muted">Promedio de días de mora</span>{" "}
-            <span className="font-semibold text-foreground">{avgDays.toFixed(1)}</span>
+          <div className="rounded-2xl border border-border/60 bg-surface px-4 py-3 shadow-xs">
+            <span className="block text-[11px] font-medium text-muted">Promedio días mora</span>
+            <span className="mt-0.5 block text-lg font-bold text-foreground tabular-nums">{avgDays.toFixed(1)}</span>
           </div>
           {[...saldoByCurrency.entries()].map(([currency, total]) => (
-            <div key={currency} className="rounded-xl border border-border px-4 py-3 text-sm">
-              <span className="text-muted">Adeudado {currency}</span>{" "}
-              <span className="font-semibold text-foreground">{fmtMoney(total)}</span>
+            <div key={currency} className="rounded-2xl border border-accent/25 bg-accent-soft/50 px-4 py-3 shadow-xs">
+              <span className="block text-[11px] font-semibold text-accent">Adeudado {currency}</span>
+              <span className="mt-0.5 block text-lg font-bold text-foreground tabular-nums">{fmtMoney(total)}</span>
             </div>
           ))}
         </div>
 
-        {overdue.length === 0 ? (
-          <p className="text-sm text-muted">No hay liquidaciones vencidas sin cobrar.</p>
-        ) : (
-          <div className="overflow-x-auto rounded-xl border border-border">
-            <table className="w-full text-sm">
+        <ResponsiveDataGrid
+          isEmpty={overdue.length === 0}
+          emptyMessage="No hay liquidaciones vencidas sin cobrar."
+          breakpoint="lg"
+          mobileCards={
+            <>
+              {overdue.map((p) => {
+                const periodo = `${monthNames[p.periodMonth - 1]} ${p.periodYear}`;
+                return (
+                  <div
+                    key={p.paymentId}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                  >
+                    <div className="space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <Link
+                          href={`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`}
+                          className="text-sm font-bold text-foreground hover:text-accent leading-snug"
+                        >
+                          {p.address}
+                        </Link>
+                        <span className="shrink-0 rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-accent tabular-nums">
+                          {p.daysLate}d mora
+                        </span>
+                      </div>
+                      <p className="text-xs text-muted truncate">
+                        {p.propertyCode} · {p.tenantName}
+                      </p>
+                    </div>
+
+                    <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-3">
+                      <div>
+                        <span className="block text-[10px] uppercase tracking-wider text-muted">{periodo}</span>
+                        <span className="text-base font-bold text-foreground tabular-nums">
+                          {p.currency} {fmtMoney(p.saldo)}
+                        </span>
+                      </div>
+                      <MobileDetailModal
+                        title={p.address}
+                        subtitle={`${p.propertyCode} · ${periodo}`}
+                        badge={
+                          <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-[11px] font-bold text-accent">
+                            {p.daysLate} días
+                          </span>
+                        }
+                        triggerLabel="Detalle"
+                      >
+                        <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                          <DetailRow label="Código" value={p.propertyCode} />
+                          <DetailRow label="Inquilino" value={p.tenantName} />
+                          <DetailRow label="Período" value={periodo} />
+                          <DetailRow label="Saldo adeudado" value={`${p.currency} ${fmtMoney(p.saldo)}`} highlight />
+                          <DetailRow label="Días de mora" value={`${p.daysLate} días`} />
+                        </div>
+                        <Link
+                          href={`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`}
+                          className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
+                        >
+                          Ir a la liquidación
+                        </Link>
+                      </MobileDetailModal>
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          }
+          table={
+            <table className="bo-table">
               <thead>
-                <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                  <th className="px-4 py-3">Código</th>
-                  <th className="px-4 py-3">Unidad</th>
-                  <th className="px-4 py-3">Inquilino</th>
-                  <th className="px-4 py-3">Período</th>
-                  <th className="px-4 py-3">Saldo</th>
-                  <th className="px-4 py-3">Días de mora</th>
+                <tr>
+                  <th>Código</th>
+                  <th>Unidad</th>
+                  <th>Inquilino</th>
+                  <th>Período</th>
+                  <th>Saldo</th>
+                  <th>Días de mora</th>
                 </tr>
               </thead>
               <tbody>
                 {overdue.map((p) => (
-                  <tr key={p.paymentId} className="border-b border-border last:border-0 hover:bg-surface">
-                    <td className="px-4 py-3 text-muted">{p.propertyCode}</td>
-                    <td className="px-4 py-3">
+                  <tr key={p.paymentId}>
+                    <td className="text-muted font-medium">{p.propertyCode}</td>
+                    <td>
                       <Link
                         href={`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`}
-                        className="font-medium text-foreground hover:underline"
+                        className="font-semibold text-foreground hover:text-accent hover:underline"
                       >
                         {p.address}
                       </Link>
                     </td>
-                    <td className="px-4 py-3 text-muted">{p.tenantName}</td>
-                    <td className="px-4 py-3 text-muted">
+                    <td className="text-muted">{p.tenantName}</td>
+                    <td className="text-muted">
                       {monthNames[p.periodMonth - 1]} {p.periodYear}
                     </td>
-                    <td className="px-4 py-3 text-foreground">
+                    <td className="font-semibold text-foreground whitespace-nowrap">
                       {p.currency} {fmtMoney(p.saldo)}
                     </td>
-                    <td className="px-4 py-3 text-foreground">{p.daysLate} días</td>
+                    <td>
+                      <span className="rounded-full bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent">
+                        {p.daysLate} días
+                      </span>
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-        )}
+          }
+        />
       </section>
 
       {/* Intereses por mora cargados */}
-      <section>
-        <h2 className="mb-3 text-sm font-medium text-foreground">Intereses por mora cargados</h2>
+      <section className="space-y-4">
+        <h2 className="text-sm font-bold uppercase tracking-wider text-muted">Intereses por mora cargados</h2>
 
-        {moraRows.length === 0 ? (
-          <p className="text-sm text-muted">Todavía no se cargó mora en ninguna liquidación.</p>
-        ) : (
-          <>
-            <div className="mb-4 flex flex-wrap gap-3">
-              {[...moraTotals.entries()].map(([currency, total]) => (
-                <div key={currency} className="rounded-xl border border-border px-4 py-3 text-sm">
-                  <span className="text-muted">Total {currency}</span>{" "}
-                  <span className="font-semibold text-foreground">{fmtMoney(total)}</span>
+        {moraRows.length > 0 && (
+          <div className="flex flex-wrap gap-3">
+            {[...moraTotals.entries()].map(([currency, total]) => (
+              <div key={currency} className="rounded-2xl border border-border/60 bg-surface px-4 py-3 text-sm shadow-xs">
+                <span className="text-xs text-muted">Total {currency}</span>{" "}
+                <span className="ml-1 font-bold text-foreground tabular-nums">{fmtMoney(total)}</span>
+              </div>
+            ))}
+          </div>
+        )}
+
+        <ResponsiveDataGrid
+          isEmpty={moraRows.length === 0}
+          emptyMessage="Todavía no se cargó mora en ninguna liquidación."
+          breakpoint="lg"
+          mobileCards={
+            <>
+              {moraRows.map((r) => (
+                <div
+                  key={r.contractId}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        href={`/backoffice/administraciones/${r.contractId}`}
+                        className="text-sm font-bold text-foreground hover:text-accent leading-snug"
+                      >
+                        {r.address}
+                      </Link>
+                      <span className="shrink-0 rounded-full border border-border/60 bg-background px-2.5 py-0.5 text-[11px] font-semibold text-muted">
+                        {r.periods} {r.periods === 1 ? "mes" : "meses"}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted truncate">
+                      {r.propertyCode} · {r.tenantName}
+                    </p>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-3">
+                    <span className="text-base font-bold text-foreground tabular-nums">
+                      {r.currency} {fmtMoney(r.total)}
+                    </span>
+                    <MobileDetailModal
+                      title={r.address}
+                      subtitle={r.propertyCode}
+                      triggerLabel="Detalle"
+                    >
+                      <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                        <DetailRow label="Código" value={r.propertyCode} />
+                        <DetailRow label="Inquilino" value={r.tenantName} />
+                        <DetailRow label="Meses con mora" value={r.periods} />
+                        <DetailRow label="Total cargado" value={`${r.currency} ${fmtMoney(r.total)}`} highlight />
+                      </div>
+                      <Link
+                        href={`/backoffice/administraciones/${r.contractId}`}
+                        className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
+                      >
+                        Ver contrato
+                      </Link>
+                    </MobileDetailModal>
+                  </div>
                 </div>
               ))}
-            </div>
-            <div className="overflow-x-auto rounded-xl border border-border">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                    <th className="px-4 py-3">Código</th>
-                    <th className="px-4 py-3">Unidad</th>
-                    <th className="px-4 py-3">Inquilino</th>
-                    <th className="px-4 py-3">Meses con mora</th>
-                    <th className="px-4 py-3">Total cargado</th>
+            </>
+          }
+          table={
+            <table className="bo-table">
+              <thead>
+                <tr>
+                  <th>Código</th>
+                  <th>Unidad</th>
+                  <th>Inquilino</th>
+                  <th>Meses con mora</th>
+                  <th>Total cargado</th>
+                </tr>
+              </thead>
+              <tbody>
+                {moraRows.map((r) => (
+                  <tr key={r.contractId}>
+                    <td className="text-muted font-medium">{r.propertyCode}</td>
+                    <td>
+                      <Link
+                        href={`/backoffice/administraciones/${r.contractId}`}
+                        className="font-semibold text-foreground hover:text-accent hover:underline"
+                      >
+                        {r.address}
+                      </Link>
+                    </td>
+                    <td className="text-muted">{r.tenantName}</td>
+                    <td className="text-muted">{r.periods}</td>
+                    <td className="font-semibold text-foreground whitespace-nowrap">
+                      {r.currency} {fmtMoney(r.total)}
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {moraRows.map((r) => (
-                    <tr key={r.contractId} className="border-b border-border last:border-0 hover:bg-surface">
-                      <td className="px-4 py-3 text-muted">{r.propertyCode}</td>
-                      <td className="px-4 py-3">
-                        <Link
-                          href={`/backoffice/administraciones/${r.contractId}`}
-                          className="font-medium text-foreground hover:underline"
-                        >
-                          {r.address}
-                        </Link>
-                      </td>
-                      <td className="px-4 py-3 text-muted">{r.tenantName}</td>
-                      <td className="px-4 py-3 text-muted">{r.periods}</td>
-                      <td className="px-4 py-3 text-foreground">
-                        {r.currency} {fmtMoney(r.total)}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
+                ))}
+              </tbody>
+            </table>
+          }
+        />
       </section>
     </div>
   );

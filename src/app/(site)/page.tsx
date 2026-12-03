@@ -20,12 +20,18 @@ export default async function HomePage() {
     <div>
       <Hero cities={filterOptions.cities} propertyTypes={filterOptions.propertyTypes} />
 
-      <div className="mx-auto max-w-6xl px-6 py-16 flex flex-col gap-16">
+      <div className="mx-auto max-w-6xl px-4 py-10 sm:px-6 sm:py-16 flex flex-col gap-12 sm:gap-16">
         <section>
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-foreground">Publicadas recientemente</h2>
-            <Link href="/propiedades" className="text-sm text-accent hover:underline">
-              Ver todas
+          <div className="mb-5 flex items-end justify-between gap-4">
+            <div>
+              <span className="block text-[11px] font-bold uppercase tracking-widest text-accent">Destacadas</span>
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Publicadas recientemente</h2>
+            </div>
+            <Link
+              href="/propiedades"
+              className="shrink-0 rounded-xl border border-border/70 bg-surface px-3.5 py-2 text-xs font-semibold text-accent hover:border-accent/40 transition-colors"
+            >
+              Ver todas →
             </Link>
           </div>
           {featured.length === 0 ? (

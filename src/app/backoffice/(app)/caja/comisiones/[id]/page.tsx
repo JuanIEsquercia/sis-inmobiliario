@@ -6,6 +6,8 @@ import { getRentalCommissionById, getAgents, agentLabel } from "@/lib/caja";
 import { clientLabel } from "@/lib/alquileres";
 import { AlquilerCronogramaFields } from "@/components/backoffice/AlquilerCronogramaFields";
 import { AgentSelect } from "@/components/backoffice/AgentSelect";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
 import { confirmarCobroComisionAlquiler, registrarCronogramaAlquiler, marcarCuotaPagada, actualizarAgentesComisionAlquiler } from "../../actions";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
@@ -113,61 +115,136 @@ export default async function ComisionAlquilerDetailPage({ params }: PageProps) 
           {commission.cashMovement.method && ` — ${methodLabels[commission.cashMovement.method]}`}
         </p>
       ) : commission.installments.length > 0 ? (
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                <th className="px-4 py-2.5">Cuota</th>
-                <th className="px-4 py-2.5">Vence</th>
-                <th className="px-4 py-2.5">Monto</th>
-                <th className="px-4 py-2.5">Atribuida a</th>
-                <th className="px-4 py-2.5">Pagaré</th>
-                <th className="px-4 py-2.5">Estado</th>
-                {canConfirmar && <th className="px-4 py-2.5" />}
-              </tr>
-            </thead>
-            <tbody>
-              {commission.installments.map((installment) => (
-                <tr key={installment.id} className="border-b border-border last:border-0">
-                  <td className="px-4 py-2.5 text-muted">
-                    {installment.numeroCuota}/{installment.totalCuotas}
-                  </td>
-                  <td className="px-4 py-2.5 text-muted">{fmtDate.format(installment.dueDate)}</td>
-                  <td className="px-4 py-2.5 text-foreground">{fmtMoney(Number(installment.amount))}</td>
-                  <td className="px-4 py-2.5 text-muted">
-                    {installment.attributedTo ? partyLabels[installment.attributedTo] : "—"}
-                  </td>
-                  <td className="px-4 py-2.5 text-muted">{installment.pagareFirmado ? "Firmado" : "Sin pagaré"}</td>
-                  <td className="px-4 py-2.5 text-muted">
-                    {installment.status === "PAGADA" ? (
-                      <>
-                        Cobrada{installment.paidAt ? ` (${fmtDate.format(installment.paidAt)})` : ""}
-                        {installment.method ? ` — ${methodLabels[installment.method]}` : ""}
-                      </>
-                    ) : (
-                      "Pendiente"
-                    )}
-                  </td>
-                  {canConfirmar && (
-                    <td className="px-4 py-2.5">
-                      {installment.status !== "PAGADA" && (
-                        <ActionForm mensajeExito="Cuota marcada como pagada" action={marcarCuotaPagada.bind(null, installment.id)} className="flex items-center gap-1.5">
-                          <select name="method" defaultValue="TRANSFERENCIA" className="field py-1 text-xs" required>
-                            <option value="EFECTIVO">Efectivo</option>
-                            <option value="TRANSFERENCIA">Transferencia</option>
-                          </select>
-                          <button type="submit" className="rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-surface">
-                            Marcar cobrada
-                          </button>
-                        </ActionForm>
+        <ResponsiveDataGrid
+          breakpoint="lg"
+          mobileCards={
+            <>
+              {commission.installments.map((installment) => {
+                const isPaid = installment.status === "PAGADA";
+                const estadoText = isPaid
+                  ? `Cobrada${installment.paidAt ? ` (${fmtDate.format(installment.paidAt)})` : ""}${installment.method ? ` — ${methodLabels[installment.method]}` : ""}`
+                  : "Pendiente";
+
+                return (
+                  <div
+                    key={installment.id}
+                    className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <span className="text-sm font-bold text-foreground">
+                          Cuota {installment.numeroCuota}/{installment.totalCuotas}
+                        </span>
+                        <span className="block text-xs text-muted">Vence: {fmtDate.format(installment.dueDate)}</span>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          isPaid
+                            ? "bg-emerald-500/10 text-emerald-700 dark:text-emerald-400"
+                            : "bg-amber-500/10 text-amber-700 dark:text-amber-400"
+                        }`}
+                      >
+                        {isPaid ? "Cobrada" : "Pendiente"}
+                      </span>
+                    </div>
+
+                    <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-3">
+                      <span className="text-base font-bold text-foreground tabular-nums">
+                        {commission.currency} {fmtMoney(Number(installment.amount))}
+                      </span>
+
+                      <MobileDetailModal
+                        title={`Cuota ${installment.numeroCuota}/${installment.totalCuotas}`}
+                        subtitle={`Vence ${fmtDate.format(installment.dueDate)}`}
+                        triggerLabel={canConfirmar && !isPaid ? "Detalle / Cobrar" : "Detalle"}
+                      >
+                        <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                          <DetailRow label="Monto" value={`${commission.currency} ${fmtMoney(Number(installment.amount))}`} highlight />
+                          <DetailRow label="Atribuida a" value={installment.attributedTo ? partyLabels[installment.attributedTo] : "—"} />
+                          <DetailRow label="Pagaré" value={installment.pagareFirmado ? "Firmado" : "Sin pagaré"} />
+                          <DetailRow label="Estado" value={estadoText} />
+                        </div>
+                        {canConfirmar && !isPaid && (
+                          <ActionForm
+                            mensajeExito="Cuota marcada como pagada"
+                            action={marcarCuotaPagada.bind(null, installment.id)}
+                            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-xl border border-border/50 bg-background/30 p-3.5"
+                          >
+                            <select name="method" defaultValue="TRANSFERENCIA" className="field py-2 text-xs" required>
+                              <option value="EFECTIVO">Efectivo</option>
+                              <option value="TRANSFERENCIA">Transferencia</option>
+                            </select>
+                            <button
+                              type="submit"
+                              className="shrink-0 rounded-xl bg-accent px-4 py-2 text-xs font-bold text-accent-foreground hover:bg-accent-strong cursor-pointer"
+                            >
+                              Marcar cobrada
+                            </button>
+                          </ActionForm>
+                        )}
+                      </MobileDetailModal>
+                    </div>
+                  </div>
+                );
+              })}
+            </>
+          }
+          table={
+            <table className="bo-table">
+              <thead>
+                <tr>
+                  <th>Cuota</th>
+                  <th>Vence</th>
+                  <th>Monto</th>
+                  <th>Atribuida a</th>
+                  <th>Pagaré</th>
+                  <th>Estado</th>
+                  {canConfirmar && <th />}
+                </tr>
+              </thead>
+              <tbody>
+                {commission.installments.map((installment) => (
+                  <tr key={installment.id}>
+                    <td className="text-muted font-medium">
+                      {installment.numeroCuota}/{installment.totalCuotas}
+                    </td>
+                    <td className="text-muted whitespace-nowrap">{fmtDate.format(installment.dueDate)}</td>
+                    <td className="font-semibold text-foreground whitespace-nowrap">{fmtMoney(Number(installment.amount))}</td>
+                    <td className="text-muted">
+                      {installment.attributedTo ? partyLabels[installment.attributedTo] : "—"}
+                    </td>
+                    <td className="text-muted">{installment.pagareFirmado ? "Firmado" : "Sin pagaré"}</td>
+                    <td className="text-muted">
+                      {installment.status === "PAGADA" ? (
+                        <>
+                          Cobrada{installment.paidAt ? ` (${fmtDate.format(installment.paidAt)})` : ""}
+                          {installment.method ? ` — ${methodLabels[installment.method]}` : ""}
+                        </>
+                      ) : (
+                        "Pendiente"
                       )}
                     </td>
-                  )}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                    {canConfirmar && (
+                      <td>
+                        {installment.status !== "PAGADA" && (
+                          <ActionForm mensajeExito="Cuota marcada como pagada" action={marcarCuotaPagada.bind(null, installment.id)} className="flex items-center gap-1.5">
+                            <select name="method" defaultValue="TRANSFERENCIA" className="field w-auto py-1 text-xs" required>
+                              <option value="EFECTIVO">Efectivo</option>
+                              <option value="TRANSFERENCIA">Transferencia</option>
+                            </select>
+                            <button type="submit" className="shrink-0 rounded-lg border border-border px-3 py-1.5 text-xs hover:bg-surface cursor-pointer">
+                              Marcar cobrada
+                            </button>
+                          </ActionForm>
+                        )}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          }
+        />
       ) : !canConfirmar ? (
         <p className="rounded-xl border border-border p-5 text-sm text-muted">Pendiente de cobro.</p>
       ) : isRenewal ? (

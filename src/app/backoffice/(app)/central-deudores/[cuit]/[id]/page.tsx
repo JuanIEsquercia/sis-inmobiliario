@@ -12,6 +12,8 @@ import {
 } from "@/lib/central-deudores";
 import { SITUACION_LABELS, SITUACION_DETAIL, situacionColorClass, situacionRowClass, type DeudaResult, type ChequesResult } from "@/lib/bcra";
 import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
 import { consultarCreditCheck, eliminarCreditCheck } from "../../actions";
 
 const fmtDateTime = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeStyle: "short" });
@@ -107,18 +109,10 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
             {!periodoActual || periodoActual.entidades.length === 0 ? (
               <p className="text-sm text-muted">Sin deuda informada en el sistema financiero.</p>
             ) : (
-              <div className="overflow-x-auto rounded-xl border border-border">
-                <table className="w-full text-sm">
-                  <thead>
-                    <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                      <th className="px-4 py-3">Entidad</th>
-                      <th className="px-4 py-3">Situación</th>
-                      <th className="px-4 py-3">Monto (miles $)</th>
-                      <th className="px-4 py-3">Días atraso</th>
-                      <th className="px-4 py-3">Observaciones</th>
-                    </tr>
-                  </thead>
-                  <tbody>
+              <ResponsiveDataGrid
+                breakpoint="lg"
+                mobileCards={
+                  <>
                     {periodoActual.entidades.map((e, i) => {
                       const flags = [
                         e.refinanciaciones && "Refinanciación",
@@ -128,26 +122,83 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
                         e.enRevision && "En revisión",
                         e.procesoJud && "Proceso judicial",
                       ].filter(Boolean);
+                      const badge = (
+                        <span className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold ${situacionColorClass(e.situacion)}`}>
+                          Sit. {e.situacion}
+                        </span>
+                      );
                       return (
-                        <tr
+                        <div
                           key={`${e.entidad}-${i}`}
-                          className={`border-b border-border last:border-0 hover:bg-surface ${situacionRowClass(e.situacion)}`}
+                          className={`flex flex-col justify-between gap-2.5 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs ${situacionRowClass(e.situacion)}`}
                         >
-                          <td className="px-4 py-3 text-foreground">{e.entidad}</td>
-                          <td className="px-4 py-3">
-                            <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${situacionColorClass(e.situacion)}`}>
-                              {e.situacion} — {SITUACION_LABELS[e.situacion] ?? "—"}
-                            </span>
-                          </td>
-                          <td className="px-4 py-3 text-muted">{fmtMoney(e.monto)}</td>
-                          <td className="px-4 py-3 text-muted">{e.diasAtrasoPago ?? 0}</td>
-                          <td className="px-4 py-3 text-xs text-muted">{flags.length ? flags.join(", ") : "—"}</td>
-                        </tr>
+                          <div className="flex items-start justify-between gap-2">
+                            <span className="text-sm font-bold text-foreground leading-snug">{e.entidad}</span>
+                            {badge}
+                          </div>
+                          <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-2.5">
+                            <div className="tabular-nums">
+                              <span className="block text-[10px] uppercase text-muted">Monto (miles $)</span>
+                              <span className="text-base font-bold text-foreground">{fmtMoney(e.monto)}</span>
+                            </div>
+                            <MobileDetailModal
+                              title={e.entidad}
+                              subtitle={`Situación ${e.situacion} — ${SITUACION_LABELS[e.situacion] ?? "—"}`}
+                              badge={badge}
+                              triggerLabel="Detalle"
+                            >
+                              <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                                <DetailRow label="Situación" value={`${e.situacion} — ${SITUACION_LABELS[e.situacion] ?? "—"}`} />
+                                <DetailRow label="Monto (miles $)" value={fmtMoney(e.monto)} highlight />
+                                <DetailRow label="Días atraso" value={e.diasAtrasoPago ?? 0} />
+                                <DetailRow label="Observaciones" value={flags.length ? flags.join(", ") : "—"} />
+                              </div>
+                            </MobileDetailModal>
+                          </div>
+                        </div>
                       );
                     })}
-                  </tbody>
-                </table>
-              </div>
+                  </>
+                }
+                table={
+                  <table className="bo-table">
+                    <thead>
+                      <tr>
+                        <th>Entidad</th>
+                        <th>Situación</th>
+                        <th>Monto (miles $)</th>
+                        <th>Días atraso</th>
+                        <th>Observaciones</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {periodoActual.entidades.map((e, i) => {
+                        const flags = [
+                          e.refinanciaciones && "Refinanciación",
+                          e.recategorizacionOblig && "Recategorización obligatoria",
+                          e.situacionJuridica && "Situación jurídica",
+                          e.irrecDisposicionTecnica && "Irrecuperable por disp. técnica",
+                          e.enRevision && "En revisión",
+                          e.procesoJud && "Proceso judicial",
+                        ].filter(Boolean);
+                        return (
+                          <tr key={`${e.entidad}-${i}`} className={situacionRowClass(e.situacion)}>
+                            <td className="font-medium text-foreground">{e.entidad}</td>
+                            <td>
+                              <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${situacionColorClass(e.situacion)}`}>
+                                {e.situacion} — {SITUACION_LABELS[e.situacion] ?? "—"}
+                              </span>
+                            </td>
+                            <td className="text-muted whitespace-nowrap">{fmtMoney(e.monto)}</td>
+                            <td className="text-muted">{e.diasAtrasoPago ?? 0}</td>
+                            <td className="text-xs text-muted">{flags.length ? flags.join(", ") : "—"}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                }
+              />
             )}
           </section>
 
@@ -234,40 +285,87 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
                   </div>
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border border-border">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                        <th className="px-4 py-3">Causal</th>
-                        <th className="px-4 py-3">N° Cheque</th>
-                        <th className="px-4 py-3">Fecha rechazo</th>
-                        <th className="px-4 py-3">Monto</th>
-                        <th className="px-4 py-3">Fecha de pago (cheque)</th>
-                        <th className="px-4 py-3">Multa</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                <ResponsiveDataGrid
+                  breakpoint="lg"
+                  mobileCards={
+                    <>
                       {cheques.causales.flatMap((c) =>
                         c.entidades.flatMap((e) =>
                           e.detalle.map((d) => (
-                            <tr key={d.nroCheque} className="border-b border-border last:border-0 hover:bg-surface">
-                              <td className="px-4 py-3 text-foreground">{c.causal}</td>
-                              <td className="px-4 py-3 text-muted">{d.nroCheque}</td>
-                              <td className="px-4 py-3 text-muted">{fmtDate.format(new Date(d.fechaRechazo))}</td>
-                              <td className="px-4 py-3 text-muted">$ {fmtMoney(d.monto)}</td>
-                              <td className="px-4 py-3 text-muted">
-                                {d.fechaPago ? fmtDate.format(new Date(d.fechaPago)) : "Sin abonar"}
-                              </td>
-                              <td className="px-4 py-3 text-muted">
-                                {d.fechaPagoMulta ? `Paga (${fmtDate.format(new Date(d.fechaPagoMulta))})` : d.estadoMulta ?? "—"}
-                              </td>
-                            </tr>
+                            <div
+                              key={d.nroCheque}
+                              className="flex flex-col justify-between gap-2.5 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                            >
+                              <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                  <span className="block text-sm font-bold text-foreground">Cheque N° {d.nroCheque}</span>
+                                  <span className="block text-xs text-muted">{c.causal}</span>
+                                </div>
+                                <span className="shrink-0 text-xs text-muted">{fmtDate.format(new Date(d.fechaRechazo))}</span>
+                              </div>
+                              <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-2.5">
+                                <span className="text-base font-bold text-foreground tabular-nums">$ {fmtMoney(d.monto)}</span>
+                                <MobileDetailModal
+                                  title={`Cheque N° ${d.nroCheque}`}
+                                  subtitle={c.causal}
+                                  triggerLabel="Detalle"
+                                >
+                                  <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                                    <DetailRow label="Causal" value={c.causal} />
+                                    <DetailRow label="Fecha rechazo" value={fmtDate.format(new Date(d.fechaRechazo))} />
+                                    <DetailRow label="Monto" value={`$ ${fmtMoney(d.monto)}`} highlight />
+                                    <DetailRow
+                                      label="Fecha de pago"
+                                      value={d.fechaPago ? fmtDate.format(new Date(d.fechaPago)) : "Sin abonar"}
+                                    />
+                                    <DetailRow
+                                      label="Multa"
+                                      value={d.fechaPagoMulta ? `Paga (${fmtDate.format(new Date(d.fechaPagoMulta))})` : d.estadoMulta ?? "—"}
+                                    />
+                                  </div>
+                                </MobileDetailModal>
+                              </div>
+                            </div>
                           ))
                         )
                       )}
-                    </tbody>
-                  </table>
-                </div>
+                    </>
+                  }
+                  table={
+                    <table className="bo-table">
+                      <thead>
+                        <tr>
+                          <th>Causal</th>
+                          <th>N° Cheque</th>
+                          <th>Fecha rechazo</th>
+                          <th>Monto</th>
+                          <th>Fecha de pago (cheque)</th>
+                          <th>Multa</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {cheques.causales.flatMap((c) =>
+                          c.entidades.flatMap((e) =>
+                            e.detalle.map((d) => (
+                              <tr key={d.nroCheque}>
+                                <td className="text-foreground">{c.causal}</td>
+                                <td className="text-muted">{d.nroCheque}</td>
+                                <td className="text-muted whitespace-nowrap">{fmtDate.format(new Date(d.fechaRechazo))}</td>
+                                <td className="text-foreground font-medium whitespace-nowrap">$ {fmtMoney(d.monto)}</td>
+                                <td className="text-muted whitespace-nowrap">
+                                  {d.fechaPago ? fmtDate.format(new Date(d.fechaPago)) : "Sin abonar"}
+                                </td>
+                                <td className="text-muted">
+                                  {d.fechaPagoMulta ? `Paga (${fmtDate.format(new Date(d.fechaPagoMulta))})` : d.estadoMulta ?? "—"}
+                                </td>
+                              </tr>
+                            ))
+                          )
+                        )}
+                      </tbody>
+                    </table>
+                  }
+                />
               </>
             )}
           </section>
@@ -280,28 +378,52 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
           significaría cada número si apareciera. */}
       <section className="mt-10">
         <h2 className="mb-3 text-sm font-bold uppercase tracking-wider text-muted">¿Qué significa cada situación?</h2>
-        <div className="overflow-x-auto rounded-xl border border-border">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                <th className="px-4 py-3">Situación</th>
-                <th className="px-4 py-3">Cartera comercial</th>
-                <th className="px-4 py-3">Cartera consumo o vivienda</th>
-              </tr>
-            </thead>
-            <tbody>
+        <ResponsiveDataGrid
+          breakpoint="md"
+          mobileCards={
+            <>
               {[1, 2, 3, 4, 5].map((s) => (
-                <tr key={s} className="border-b border-border last:border-0">
-                  <td className="px-4 py-3">
-                    <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${situacionColorClass(s)}`}>{s}</span>
-                  </td>
-                  <td className="px-4 py-3 text-muted">{SITUACION_DETAIL[s].comercial}</td>
-                  <td className="px-4 py-3 text-muted">{SITUACION_DETAIL[s].consumo}</td>
-                </tr>
+                <div key={s} className="rounded-2xl border border-border/60 bg-surface p-4 shadow-xs space-y-2">
+                  <div>
+                    <span className={`inline-block rounded-full border px-2.5 py-0.5 text-xs font-semibold ${situacionColorClass(s)}`}>
+                      Situación {s}
+                    </span>
+                  </div>
+                  <div className="space-y-1.5 text-xs">
+                    <p className="text-muted">
+                      <strong className="text-foreground">Comercial:</strong> {SITUACION_DETAIL[s].comercial}
+                    </p>
+                    <p className="text-muted">
+                      <strong className="text-foreground">Consumo / vivienda:</strong> {SITUACION_DETAIL[s].consumo}
+                    </p>
+                  </div>
+                </div>
               ))}
-            </tbody>
-          </table>
-        </div>
+            </>
+          }
+          table={
+            <table className="bo-table">
+              <thead>
+                <tr>
+                  <th>Situación</th>
+                  <th>Cartera comercial</th>
+                  <th>Cartera consumo o vivienda</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[1, 2, 3, 4, 5].map((s) => (
+                  <tr key={s}>
+                    <td>
+                      <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${situacionColorClass(s)}`}>{s}</span>
+                    </td>
+                    <td className="text-muted">{SITUACION_DETAIL[s].comercial}</td>
+                    <td className="text-muted">{SITUACION_DETAIL[s].consumo}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          }
+        />
       </section>
     </div>
   );

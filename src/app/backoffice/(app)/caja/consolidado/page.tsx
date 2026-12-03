@@ -4,6 +4,7 @@ import { getMonthlyCashSummary, getCashSummaryByRange } from "@/lib/caja";
 import { CajaTabs } from "@/components/backoffice/CajaTabs";
 import { CustomMonthPicker } from "@/components/backoffice/CustomMonthPicker";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import type { CashMovementSource } from "@/generated/prisma/client";
 
 const sourceLabels: Record<CashMovementSource, string> = {
@@ -39,12 +40,14 @@ export default async function ConsolidadoPage({ searchParams }: PageProps) {
   const year = Number(sp.anio) || now.getUTCFullYear();
 
   return (
-    <div>
-      <CajaTabs active="consolidado" />
-      <h1 className="mb-1 text-xl font-semibold text-foreground">Consolidado</h1>
-      <p className="mb-6 text-sm text-muted">Ingresos reales menos egresos reales — el neto de verdad.</p>
+    <div className="space-y-6">
+      <div>
+        <CajaTabs active="consolidado" />
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Consolidado</h1>
+        <p className="mt-1 text-xs sm:text-sm text-muted">Ingresos reales menos egresos reales — el neto de verdad.</p>
+      </div>
 
-      <div className="mb-6 flex flex-wrap items-center gap-2 rounded-2xl border border-border/60 bg-surface p-1.5 shadow-sm w-fit">
+      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-border/60 bg-surface p-1.5 shadow-xs w-full sm:w-fit">
         {(["mensual", "semestral", "anual"] as const).map((v) => (
           <Link
             key={v}
@@ -53,7 +56,7 @@ export default async function ConsolidadoPage({ searchParams }: PageProps) {
                 ? `/backoffice/caja/consolidado?vista=mensual&mes=${now.getUTCMonth() + 1}&anio=${now.getUTCFullYear()}`
                 : viewHref(v, year, v === "semestral" ? { semestre: year === now.getUTCFullYear() ? Math.floor(now.getUTCMonth() / 6) + 1 : 1 } : {})
             }
-            className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
+            className={`flex-1 sm:flex-none text-center rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
               vista === v ? "bg-accent text-accent-foreground shadow-sm" : "text-muted hover:bg-background hover:text-foreground"
             }`}
           >
@@ -100,8 +103,8 @@ async function VistaMensual({ sp, now }: { sp: { mes?: string; anio?: string }; 
   const currencies = new Set([...ingresosByCurrency.keys(), ...egresosByCurrency.keys()]);
 
   return (
-    <div>
-      <div className="mb-6 flex items-center justify-between gap-4 rounded-2xl border border-border/60 bg-surface p-4 shadow-sm">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs">
         <div className="flex items-center gap-3">
           <span className="text-xs font-bold uppercase tracking-wider text-muted">Período:</span>
           <CustomMonthPicker month={month} year={year} basePath="/backoffice/caja/consolidado" />
@@ -109,59 +112,61 @@ async function VistaMensual({ sp, now }: { sp: { mes?: string; anio?: string }; 
       </div>
 
       {currencies.size === 0 ? (
-        <p className="text-sm text-muted">No hay movimientos ni gastos cargados este mes.</p>
+        <div className="rounded-2xl border border-border/60 bg-surface p-10 text-center shadow-xs">
+          <p className="text-sm text-muted">No hay movimientos ni gastos cargados este mes.</p>
+        </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
           {[...currencies].sort().map((currency) => {
             const ingresos = ingresosByCurrency.get(currency) ?? 0;
             const egresos = egresosByCurrency.get(currency) ?? 0;
             const neto = ingresos - egresos;
             return (
-              <div key={currency} className="rounded-xl border border-border p-5">
-                <h2 className="mb-4 text-sm font-semibold text-foreground">{currency}</h2>
+              <div key={currency} className="rounded-2xl border border-border/60 bg-surface p-5 shadow-xs">
+                <h2 className="mb-4 text-sm font-bold uppercase tracking-wider text-foreground">{currency}</h2>
 
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Ingresos</p>
-                <dl className="mb-4 flex flex-col gap-1 text-sm">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">Ingresos</p>
+                <dl className="mb-4 flex flex-col gap-1.5 text-sm tabular-nums">
                   {[...ingresosBySource.entries()]
                     .filter(([key]) => key.endsWith(`|${currency}`))
                     .map(([key, total]) => (
-                      <div key={key} className="flex items-center justify-between">
+                      <div key={key} className="flex items-center justify-between gap-3">
                         <dt className="text-muted">{sourceLabels[key.split("|")[0] as CashMovementSource]}</dt>
                         <dd className="text-foreground">{fmtMoney(total)}</dd>
                       </div>
                     ))}
                   {ingresos === 0 && <p className="text-muted">Sin ingresos este mes.</p>}
-                  <div className="mt-1 flex items-center justify-between border-t border-border pt-1 font-medium">
+                  <div className="mt-1 flex items-center justify-between border-t border-border/60 pt-1.5 font-semibold">
                     <dt className="text-foreground">Total ingresos</dt>
                     <dd className="text-foreground">{fmtMoney(ingresos)}</dd>
                   </div>
                 </dl>
 
-                <p className="mb-2 text-xs font-medium uppercase tracking-wide text-muted">Egresos</p>
-                <dl className="mb-4 flex flex-col gap-1 text-sm">
+                <p className="mb-2 text-xs font-bold uppercase tracking-wider text-muted">Egresos</p>
+                <dl className="mb-4 flex flex-col gap-1.5 text-sm tabular-nums">
                   {[...egresosByCategory.entries()]
                     .filter(([key]) => key.endsWith(`|${currency}`))
                     .map(([key, total]) => (
-                      <div key={key} className="flex items-center justify-between">
+                      <div key={key} className="flex items-center justify-between gap-3">
                         <dt className="text-muted">{key.split("|")[0]}</dt>
                         <dd className="text-foreground">{fmtMoney(total)}</dd>
                       </div>
                     ))}
                   {agentesByCurrency.has(currency) && (
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between gap-3">
                       <dt className="text-muted">Pagos a agentes</dt>
                       <dd className="text-foreground">{fmtMoney(agentesByCurrency.get(currency)!)}</dd>
                     </div>
                   )}
                   {egresos === 0 && <p className="text-muted">Sin egresos este mes.</p>}
-                  <div className="mt-1 flex items-center justify-between border-t border-border pt-1 font-medium">
+                  <div className="mt-1 flex items-center justify-between border-t border-border/60 pt-1.5 font-semibold">
                     <dt className="text-foreground">Total egresos</dt>
                     <dd className="text-foreground">{fmtMoney(egresos)}</dd>
                   </div>
                 </dl>
 
-                <div className="flex items-center justify-between rounded-lg bg-surface px-3 py-2">
-                  <span className="text-sm font-semibold text-foreground">Neto</span>
+                <div className="flex items-center justify-between rounded-xl bg-background/70 border border-border/50 px-3.5 py-2.5 tabular-nums">
+                  <span className="text-sm font-bold text-foreground">Neto</span>
                   <span className={`text-lg font-bold ${neto >= 0 ? "text-foreground" : "text-accent"}`}>
                     {fmtMoney(neto)}
                   </span>
@@ -204,8 +209,8 @@ async function VistaRango({ year, semestre, tipo }: { year: number; semestre?: 1
   }
 
   return (
-    <div>
-      <div className="mb-6 flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-surface p-4 shadow-sm">
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs">
         <div className="flex items-center gap-3">
           <Link
             href={viewHref(tipo, year - 1, tipo === "semestral" ? { semestre: semestre! } : {})}
@@ -235,7 +240,7 @@ async function VistaRango({ year, semestre, tipo }: { year: number; semestre?: 1
               <Link
                 key={s}
                 href={viewHref("semestral", year, { semestre: s })}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold transition-all ${
+                className={`rounded-xl px-3 py-1.5 text-xs font-bold transition-all ${
                   semestre === s ? "bg-accent text-accent-foreground" : "border border-border/60 text-muted hover:bg-background"
                 }`}
               >
@@ -247,15 +252,17 @@ async function VistaRango({ year, semestre, tipo }: { year: number; semestre?: 1
       </div>
 
       {currencies.size === 0 ? (
-        <p className="text-sm text-muted">No hay movimientos ni gastos cargados en este período.</p>
+        <div className="rounded-2xl border border-border/60 bg-surface p-10 text-center shadow-xs">
+          <p className="text-sm text-muted">No hay movimientos ni gastos cargados en este período.</p>
+        </div>
       ) : (
         <div className="flex flex-col gap-8">
           {[...currencies].sort().map((currency) => {
             const totals = totalsByCurrency.get(currency)!;
             const neto = totals.ingresos - totals.egresos;
             return (
-              <div key={currency}>
-                <div className="mb-4 grid grid-cols-1 gap-4 sm:grid-cols-3">
+              <div key={currency} className="space-y-4">
+                <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-3">
                   <KpiStatCard title={`Ingresos (${currency})`} value={fmtMoney(totals.ingresos)} />
                   <KpiStatCard title={`Egresos (${currency})`} value={fmtMoney(totals.egresos)} />
                   <KpiStatCard
@@ -265,48 +272,86 @@ async function VistaRango({ year, semestre, tipo }: { year: number; semestre?: 1
                   />
                 </div>
 
-                <div className="overflow-x-auto rounded-xl border border-border">
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                        <th className="px-4 py-3">Mes</th>
-                        <th className="px-4 py-3 text-right">Ingresos</th>
-                        <th className="px-4 py-3 text-right">Egresos</th>
-                        <th className="px-4 py-3 text-right">Neto</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                <ResponsiveDataGrid
+                  breakpoint="md"
+                  mobileCards={
+                    <>
                       {lines.map((line) => {
                         const ing = line.ingresosByCurrency.get(currency) ?? 0;
                         const egr = line.egresosByCurrency.get(currency) ?? 0;
                         const lineNeto = ing - egr;
                         return (
-                          <tr key={`${line.year}-${line.month}`} className="border-b border-border last:border-0 hover:bg-surface">
-                            <td className="px-4 py-2.5">
-                              <Link
-                                href={`/backoffice/caja/consolidado?vista=mensual&mes=${line.month}&anio=${line.year}`}
-                                className="font-medium text-accent hover:underline"
-                              >
+                          <Link
+                            key={`${line.year}-${line.month}`}
+                            href={`/backoffice/caja/consolidado?vista=mensual&mes=${line.month}&anio=${line.year}`}
+                            className="flex flex-col gap-2.5 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs hover:border-accent/40 transition-colors"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="text-sm font-bold text-accent">
                                 {monthAbbr[line.month - 1]} {line.year}
-                              </Link>
-                            </td>
-                            <td className="px-4 py-2.5 text-right text-foreground">{fmtMoney(ing)}</td>
-                            <td className="px-4 py-2.5 text-right text-foreground">{fmtMoney(egr)}</td>
-                            <td className={`px-4 py-2.5 text-right font-semibold ${lineNeto >= 0 ? "text-foreground" : "text-accent"}`}>
-                              {fmtMoney(lineNeto)}
-                            </td>
-                          </tr>
+                              </span>
+                              <span className={`text-sm font-bold tabular-nums ${lineNeto >= 0 ? "text-foreground" : "text-accent"}`}>
+                                {fmtMoney(lineNeto)}
+                              </span>
+                            </div>
+                            <div className="grid grid-cols-2 gap-2 border-t border-border/40 pt-2 text-xs tabular-nums">
+                              <div>
+                                <span className="block text-[10px] uppercase text-muted">Ingresos</span>
+                                <span className="font-medium text-foreground">{fmtMoney(ing)}</span>
+                              </div>
+                              <div className="text-right">
+                                <span className="block text-[10px] uppercase text-muted">Egresos</span>
+                                <span className="font-medium text-foreground">{fmtMoney(egr)}</span>
+                              </div>
+                            </div>
+                          </Link>
                         );
                       })}
-                      <tr className="bg-surface/60 font-bold">
-                        <td className="px-4 py-2.5 text-foreground">Total {tipo === "semestral" ? "semestre" : "año"}</td>
-                        <td className="px-4 py-2.5 text-right text-foreground">{fmtMoney(totals.ingresos)}</td>
-                        <td className="px-4 py-2.5 text-right text-foreground">{fmtMoney(totals.egresos)}</td>
-                        <td className={`px-4 py-2.5 text-right ${neto >= 0 ? "text-foreground" : "text-accent"}`}>{fmtMoney(neto)}</td>
-                      </tr>
-                    </tbody>
-                  </table>
-                </div>
+                    </>
+                  }
+                  table={
+                    <table className="bo-table">
+                      <thead>
+                        <tr>
+                          <th>Mes</th>
+                          <th className="text-right">Ingresos</th>
+                          <th className="text-right">Egresos</th>
+                          <th className="text-right">Neto</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {lines.map((line) => {
+                          const ing = line.ingresosByCurrency.get(currency) ?? 0;
+                          const egr = line.egresosByCurrency.get(currency) ?? 0;
+                          const lineNeto = ing - egr;
+                          return (
+                            <tr key={`${line.year}-${line.month}`}>
+                              <td>
+                                <Link
+                                  href={`/backoffice/caja/consolidado?vista=mensual&mes=${line.month}&anio=${line.year}`}
+                                  className="font-semibold text-accent hover:underline"
+                                >
+                                  {monthAbbr[line.month - 1]} {line.year}
+                                </Link>
+                              </td>
+                              <td className="text-right text-foreground">{fmtMoney(ing)}</td>
+                              <td className="text-right text-foreground">{fmtMoney(egr)}</td>
+                              <td className={`text-right font-semibold ${lineNeto >= 0 ? "text-foreground" : "text-accent"}`}>
+                                {fmtMoney(lineNeto)}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                        <tr className="bg-background/60 font-bold">
+                          <td className="text-foreground">Total {tipo === "semestral" ? "semestre" : "año"}</td>
+                          <td className="text-right text-foreground">{fmtMoney(totals.ingresos)}</td>
+                          <td className="text-right text-foreground">{fmtMoney(totals.egresos)}</td>
+                          <td className={`text-right ${neto >= 0 ? "text-foreground" : "text-accent"}`}>{fmtMoney(neto)}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  }
+                />
               </div>
             );
           })}

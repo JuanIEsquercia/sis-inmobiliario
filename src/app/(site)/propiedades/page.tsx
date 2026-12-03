@@ -127,7 +127,7 @@ export default async function PropiedadesPage({ searchParams }: PageProps) {
   const { title: heading, canonical } = buildFacetedMeta(sp);
 
   return (
-    <div className="mx-auto max-w-6xl px-6 py-10">
+    <div className="mx-auto max-w-6xl px-4 py-7 sm:px-6 sm:py-10">
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: jsonLdScript(listingItemListJsonLd(heading, items)) }}

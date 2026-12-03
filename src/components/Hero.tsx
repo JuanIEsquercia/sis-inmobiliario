@@ -12,18 +12,19 @@ export function Hero({ cities, propertyTypes }: HeroProps) {
         className="absolute inset-0 -z-10"
         style={{
           background:
-            "radial-gradient(120% 100% at 15% 0%, var(--accent-soft) 0%, transparent 55%), radial-gradient(90% 90% at 100% 0%, var(--accent-soft) 0%, transparent 45%)",
+            "radial-gradient(120% 100% at 15% 0%, var(--accent-soft) 0%, transparent 58%), radial-gradient(90% 90% at 100% 0%, var(--accent-soft) 0%, transparent 45%)",
         }}
       />
 
-      <div className="mx-auto max-w-6xl px-6 pt-16 pb-24 sm:pt-20 sm:pb-28">
-        <span className="mb-4 inline-block text-xs font-bold uppercase tracking-[0.2em] text-accent">
+      <div className="mx-auto max-w-6xl px-4 pt-10 pb-14 sm:px-6 sm:pt-16 sm:pb-24">
+        <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-accent/20 bg-accent-soft/70 px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-accent">
+          <span className="h-1.5 w-1.5 rounded-full bg-accent" />
           García Propiedades
         </span>
-        <h1 className="mb-4 max-w-2xl text-4xl font-semibold tracking-tight text-foreground sm:text-5xl">
+        <h1 className="mb-3 max-w-2xl text-3xl font-bold tracking-tight text-foreground sm:text-5xl leading-[1.1]">
           Encontrá tu próxima propiedad en Corrientes
         </h1>
-        <p className="mb-10 max-w-xl text-base text-muted sm:text-lg">
+        <p className="mb-7 sm:mb-10 max-w-xl text-sm text-muted sm:text-lg leading-relaxed">
           Casas, departamentos, campos y terrenos en venta y alquiler — con el respaldo de una inmobiliaria de
           confianza hace años en la ciudad.
         </p>

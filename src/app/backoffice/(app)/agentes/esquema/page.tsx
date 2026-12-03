@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getAgents, getCommissionSchemeHistory } from "@/lib/caja";
 import { AgentesTabs } from "@/components/backoffice/AgentesTabs";
 import { AgentSelect } from "@/components/backoffice/AgentSelect";
+import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { crearEsquemaComision } from "../actions";
 import type { CommissionSchemeType } from "@/generated/prisma/client";
 
@@ -100,35 +101,58 @@ export default async function EsquemaPage() {
                   <summary className="cursor-pointer text-muted hover:text-foreground">
                     Ver {previous.length} versión{previous.length === 1 ? "" : "es"} anterior{previous.length === 1 ? "" : "es"}
                   </summary>
-                  <div className="mt-2 overflow-x-auto rounded-xl border border-border">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-border text-left uppercase tracking-wide text-muted">
-                          <th className="px-3 py-2">Vigente desde</th>
-                          <th className="px-3 py-2">Reserva</th>
-                          <th className="px-3 py-2">Agente fijo</th>
-                          <th className="px-3 py-2">Vendedor</th>
-                          <th className="px-3 py-2">Captador</th>
-                          <th className="px-3 py-2">Cargado por</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {previous.map((h) => (
-                          <tr key={h.id} className="border-b border-border last:border-0">
-                            <td className="px-3 py-2 text-muted">{fmtDate.format(h.vigenteDesde)}</td>
-                            <td className="px-3 py-2">{h.reservaPercent.toString()}%</td>
-                            <td className="px-3 py-2">
-                              {h.agenteFijoPercent.toString()}% ({h.agenteFijo.firstName} {h.agenteFijo.lastName})
-                            </td>
-                            <td className="px-3 py-2">{h.vendedorPercent.toString()}%</td>
-                            <td className="px-3 py-2">{h.captadorPercent.toString()}%</td>
-                            <td className="px-3 py-2 text-muted">
-                              @{h.createdBy.username}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
+                  <div className="mt-2">
+                    <ResponsiveDataGrid
+                      breakpoint="lg"
+                      mobileCards={
+                        <>
+                          {previous.map((h) => (
+                            <div key={h.id} className="rounded-xl border border-border/60 bg-surface p-3.5 text-xs space-y-1.5">
+                              <div className="flex items-center justify-between gap-2 font-semibold text-foreground">
+                                <span>{fmtDate.format(h.vigenteDesde)}</span>
+                                <span className="text-muted">@{h.createdBy.username}</span>
+                              </div>
+                              <div className="grid grid-cols-2 gap-x-3 gap-y-1 text-muted border-t border-border/40 pt-2">
+                                <span>Reserva: <strong className="text-foreground">{h.reservaPercent.toString()}%</strong></span>
+                                <span>Vendedor: <strong className="text-foreground">{h.vendedorPercent.toString()}%</strong></span>
+                                <span>Captador: <strong className="text-foreground">{h.captadorPercent.toString()}%</strong></span>
+                                <span className="col-span-2">
+                                  Agente fijo: <strong className="text-foreground">{h.agenteFijoPercent.toString()}%</strong> ({h.agenteFijo.firstName} {h.agenteFijo.lastName})
+                                </span>
+                              </div>
+                            </div>
+                          ))}
+                        </>
+                      }
+                      table={
+                        <table className="bo-table text-xs">
+                          <thead>
+                            <tr>
+                              <th>Vigente desde</th>
+                              <th>Reserva</th>
+                              <th>Agente fijo</th>
+                              <th>Vendedor</th>
+                              <th>Captador</th>
+                              <th>Cargado por</th>
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {previous.map((h) => (
+                              <tr key={h.id}>
+                                <td className="text-muted whitespace-nowrap">{fmtDate.format(h.vigenteDesde)}</td>
+                                <td>{h.reservaPercent.toString()}%</td>
+                                <td>
+                                  {h.agenteFijoPercent.toString()}% ({h.agenteFijo.firstName} {h.agenteFijo.lastName})
+                                </td>
+                                <td>{h.vendedorPercent.toString()}%</td>
+                                <td>{h.captadorPercent.toString()}%</td>
+                                <td className="text-muted">@{h.createdBy.username}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      }
+                    />
                   </div>
                 </details>
               )}
