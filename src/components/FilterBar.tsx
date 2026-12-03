@@ -212,13 +212,13 @@ export function FilterBar({ action, cities, propertyTypes, defaults }: FilterBar
           type="button"
           onClick={() => setShowAdvancedMobile((v) => !v)}
           aria-expanded={showAdvancedMobile}
-          className="flex w-full items-center justify-between rounded-2xl border border-border/70 bg-background/60 px-4 py-2.5 text-xs font-bold text-foreground hover:bg-surface transition-colors cursor-pointer"
+          className="flex w-full items-center justify-between gap-2 rounded-2xl border border-border/70 bg-background/60 px-3.5 py-2.5 text-xs font-bold text-foreground hover:bg-surface transition-colors cursor-pointer"
         >
-          <span className="flex items-center gap-2">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" className="text-accent">
+          <span className="flex min-w-0 items-center gap-2">
+            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2.2" className="shrink-0 text-accent">
               <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
             </svg>
-            <span>{showAdvancedMobile ? "Ocultar más filtros" : "Más filtros (precio, dormitorios, código...)"}</span>
+            <span className="truncate">{showAdvancedMobile ? "Ocultar más filtros" : "Más filtros (precio, dormitorios, código...)"}</span>
           </span>
           <svg
             viewBox="0 0 24 24"
@@ -227,7 +227,7 @@ export function FilterBar({ action, cities, propertyTypes, defaults }: FilterBar
             fill="none"
             stroke="currentColor"
             strokeWidth="2.4"
-            className={`text-muted transition-transform duration-200 ${showAdvancedMobile ? "rotate-180" : ""}`}
+            className={`shrink-0 text-muted transition-transform duration-200 ${showAdvancedMobile ? "rotate-180" : ""}`}
           >
             <path strokeLinecap="round" strokeLinejoin="round" d="m19.5 8.25-7.5 7.5-7.5-7.5" />
           </svg>
@@ -245,24 +245,24 @@ export function FilterBar({ action, cities, propertyTypes, defaults }: FilterBar
             Rango de Precio
           </label>
           <div className="grid grid-cols-2 gap-2.5">
-            <div className="relative flex h-12 sm:h-13 items-center rounded-2xl border border-border/80 bg-background/70 shadow-xs transition-all duration-200 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft hover:border-border">
+            <div className="relative flex min-w-0 h-12 sm:h-13 items-center rounded-2xl border border-border/80 bg-background/70 shadow-xs transition-all duration-200 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft hover:border-border">
               <span className="pointer-events-none absolute left-3.5 text-xs font-bold text-muted">$</span>
               <input
                 type="number"
                 name="precioMin"
                 placeholder="Mínimo"
                 defaultValue={defaults.precioMin ?? ""}
-                className="w-full h-full bg-transparent pl-8 pr-3 text-sm font-semibold text-foreground placeholder:text-muted/60 outline-none"
+                className="w-full min-w-0 h-full bg-transparent pl-8 pr-3 text-sm font-semibold text-foreground placeholder:text-muted/60 outline-none"
               />
             </div>
-            <div className="relative flex h-12 sm:h-13 items-center rounded-2xl border border-border/80 bg-background/70 shadow-xs transition-all duration-200 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft hover:border-border">
+            <div className="relative flex min-w-0 h-12 sm:h-13 items-center rounded-2xl border border-border/80 bg-background/70 shadow-xs transition-all duration-200 focus-within:border-accent focus-within:ring-2 focus-within:ring-accent-soft hover:border-border">
               <span className="pointer-events-none absolute left-3.5 text-xs font-bold text-muted">$</span>
               <input
                 type="number"
                 name="precioMax"
                 placeholder="Máximo"
                 defaultValue={defaults.precioMax ?? ""}
-                className="w-full h-full bg-transparent pl-8 pr-3 text-sm font-semibold text-foreground placeholder:text-muted/60 outline-none"
+                className="w-full min-w-0 h-full bg-transparent pl-8 pr-3 text-sm font-semibold text-foreground placeholder:text-muted/60 outline-none"
               />
             </div>
           </div>

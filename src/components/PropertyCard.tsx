@@ -40,7 +40,7 @@ export function PropertyCard({ listing }: { listing: PropertyCardListing }) {
       // La URL va por el código público. Si alguna propiedad llegara sin
       // código, se cae al id interno — la ficha lo resuelve igual.
       href={`/propiedades/${listing.code ?? listing.id}`}
-      className="group flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-premium"
+      className="group min-w-0 flex flex-col overflow-hidden rounded-2xl border border-border/60 bg-surface shadow-sm transition-all duration-300 hover:-translate-y-1 hover:shadow-premium"
     >
       <div className="relative aspect-[4/3] w-full overflow-hidden bg-background">
         {image ? (
@@ -99,7 +99,7 @@ export function PropertyCard({ listing }: { listing: PropertyCardListing }) {
           <span className="truncate">{location || "Ubicación a consultar"}</span>
         </div>
 
-        <div className="mt-4 border-t border-border/40 pt-4 flex items-center justify-between">
+        <div className="mt-4 border-t border-border/40 pt-4 flex flex-wrap items-center justify-between gap-2">
           <span className="text-lg font-bold tracking-tight text-accent-strong dark:text-accent">
             {formatPrice(listing)}
           </span>

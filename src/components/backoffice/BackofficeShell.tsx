@@ -109,7 +109,7 @@ export function BackofficeShell({ profile, alertsSlot, children }: BackofficeShe
           <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <GlobalSearch />
             {alertsSlot}
-            <div className="flex items-center gap-2 pr-1.5 sm:pr-3 border-r border-border/60">
+            <div className="flex items-center gap-2 sm:pr-3 sm:border-r sm:border-border/60">
               <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-accent/10 border border-accent/20 text-accent text-xs font-bold shadow-xs select-none flex-none">
                 {userInitials}
               </div>
