@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { timingSafeEqual } from "crypto";
-import { runSync } from "@/lib/sync";
+import { runSync, SYNC_ADINCO_APAGADO } from "@/lib/sync";
 
 // El sync completo de los ~150 avisos tardó 26,5 s la vez que hubo que
 // recuperar 23 días de atraso (137 avisos cambiados). El día a día es
@@ -30,6 +30,10 @@ function secretsMatch(provided: string, expected: string): boolean {
 }
 
 async function ejecutar(force: boolean) {
+  // 200 y no un error: el cron no tiene que figurar como fallido.
+  if (SYNC_ADINCO_APAGADO) {
+    return NextResponse.json({ apagado: true, mensaje: "Sync de Adinco apagado por la migración (ver src/lib/sync.ts)." });
+  }
   try {
     const result = await runSync({ force });
 

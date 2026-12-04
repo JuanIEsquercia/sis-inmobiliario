@@ -99,11 +99,20 @@ Y a mano:
 
 ## El sábado: "todo Vigente" y corte del XML (a preparar antes)
 
-1. Apagar el sync automático antes de poner todo vigente en Adinco: con todo vigente, el sync de las 18:00 volvería a publicar en el sitio las alquiladas y vendidas.
-2. **Exportar la planilla de estados ANTES de tocar nada en Adinco**: es el único registro de los estados reales.
+1. Apagar el sync automático antes de poner todo vigente en Adinco: con todo vigente, el sync de las 18:00 volvería a publicar en el sitio las alquiladas y vendidas. **Hecho el 04/12/2026**: sin cron en `vercel.json`, y `/api/sync` y el botón del backoffice no hacen nada mientras `SYNC_ADINCO_APAGADO` (en `src/lib/sync.ts`) esté en `true`.
+2. **Tomar la foto de estados ANTES de tocar nada en Adinco**: es el registro de los estados reales. Solo lee.
+   ```
+   npm run respaldo
+   npm run foto-estados -- respaldos/feed/<XML recién bajado>.xml
+   ```
+   Deja `respaldos/estados/estados-reales-<fecha>.json` (para restaurar) y `.csv` (para mirar en Excel), y lista las diferencias entre Adinco y el sistema para resolverlas antes. Primera foto: 04/12/2026 18:16 (370 fichas, 157 vigentes, coinciden con el XML salvo 171, 84 y 37). Si entre la foto y la ventana cambia algún estado en Adinco, volver a tomarla.
 3. Poner todo vigente en Adinco y bajar el XML con `npm run respaldo -- --fotos`.
-4. Importar ese XML (sync con el archivo): entran descripción, fotos y amenities de todas. Por un momento quedan como disponibles y publicadas.
-5. **Inmediatamente después**, importar la planilla del paso 2: devuelve cada ficha a su estado real y despublica las alquiladas, vendidas y suspendidas. Correr 4 y 5 seguidos deja la exposición en segundos. Las fichas cuyo estado alguien cambió en el backoffice no se tocan en ninguno de los dos pasos.
-6. Copiar las fotos de todas (`copiar-fotos`) y volver los estados reales en Adinco.
+4. Importar ese XML: `npm run respaldo:base` antes, y después `npm run sync -- --archivo respaldos/feed/<XML>.xml`. Entran descripción, fotos y amenities de todas. Por un momento quedan como disponibles y publicadas.
+5. **Inmediatamente después**, restaurar los estados de la foto del paso 2: devuelve cada ficha a su estado real y despublica las alquiladas, vendidas y suspendidas. Correr 4 y 5 seguidos deja la exposición en segundos. Las fichas cuyo estado alguien cambió en el backoffice después de la foto no se tocan.
+   ```
+   npm run restaurar-estados -- respaldos/estados/<foto>.json                                  (muestra qué cambiaría)
+   npm run restaurar-estados -- respaldos/estados/<foto>.json --aplicar --confirmar=<host>     (aplica)
+   ```
+6. Copiar las fotos de todas (`npm run copiar-fotos -- --confirmar=<host>`; recorre todas las fichas, publicadas o no, así que va después de restaurar) y volver los estados reales en Adinco.
 7. Corte: pasar todas las fichas a origen propio, quitar el cron de `vercel.json` y el sync. Desde ahí, las altas y ediciones se hacen en nuestro sistema.
 8. Pendiente aparte: la difusión a portales (Zonaprop, Argenprop, MercadoLibre) sigue dependiendo de Adinco hasta resolver L4.

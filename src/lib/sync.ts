@@ -5,6 +5,15 @@ import { withRetry } from "@/lib/db-retry";
 import { ESTADOS_NO_PUBLICABLES } from "@/lib/propiedades";
 import type { Prisma } from "@/generated/prisma/client";
 
+// Migración de Adinco (diciembre 2026): el sync automático y el botón
+// del backoffice quedan apagados. Con todas las fichas en "Vigente" en
+// Adinco para capturarlas, cualquier sync publicaría en el sitio las
+// alquiladas y vendidas. La importación se hace a mano con
+// `npm run sync -- --archivo <xml>` seguida de `restaurar-estados` (ver
+// docs/ventana-produccion.md). Después del corte el sync no se vuelve a
+// usar.
+export const SYNC_ADINCO_APAGADO = true;
+
 export interface SyncResult {
   skippedUnchanged: boolean;
   created: number;

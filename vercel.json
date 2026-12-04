@@ -3,10 +3,6 @@
   "regions": ["pdx1"],
   "crons": [
     {
-      "path": "/api/sync",
-      "schedule": "0 21 * * *"
-    },
-    {
       "path": "/api/indices",
       "schedule": "30 21 * * *"
     }

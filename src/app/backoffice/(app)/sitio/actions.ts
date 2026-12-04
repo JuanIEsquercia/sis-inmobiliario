@@ -8,7 +8,7 @@ import { withRetry } from "@/lib/db-retry";
 import { requirePermission } from "@/lib/auth";
 import { uploadPartnerLogo, deletePartnerLogo } from "@/lib/supabase/storage";
 import { optionalInt, optionalStr, requiredStr } from "@/lib/form-utils";
-import { runSync } from "@/lib/sync";
+import { runSync, SYNC_ADINCO_APAGADO } from "@/lib/sync";
 import type { ActionResult } from "@/app/backoffice/(app)/usuarios/actions";
 
 export const crearMarca = conAviso(async function crearMarca(formData: FormData) {
@@ -81,6 +81,13 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
   void _prev;
   void _formData;
   await requirePermission("sitio.gestionar");
+
+  if (SYNC_ADINCO_APAGADO) {
+    return {
+      ok: false,
+      error: "La sincronización con Adinco está apagada por la migración: con todo vigente en Adinco publicaría las alquiladas y vendidas.",
+    };
+  }
 
   try {
     const r = await runSync();
