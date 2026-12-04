@@ -176,6 +176,38 @@ export async function revertirUltimaActualizacionEnTx(tx: Prisma.TransactionClie
   await propagarMontoEnTx(tx, contractId, corte, new Prisma.Decimal(ultima.previousAmount));
 }
 
+// Corrige el alquiler INICIAL de un contrato mal cargado. Para que el
+// historial quede coherente, primero revierte todas sus actualizaciones,
+// de la última a la primera, con los mismos controles del botón
+// "Revertir". Después pone el valor nuevo en el contrato y en todas sus
+// liquidaciones sin cobrar o saldadas antes del sistema. No reaplica
+// nada: las actualizaciones se vuelven a aplicar desde la pantalla de
+// Actualizaciones, con confirmación, y así se recalculan sobre la base
+// correcta.
+//
+// No se puede si alguna liquidación ya se cobró o se envió en el sistema:
+// ahí ya hay plata o un aviso al inquilino con el monto viejo, y
+// corregirlo es un caso a revisar a mano.
+export async function corregirAlquilerInicialEnTx(tx: Prisma.TransactionClient, contractId: number, monto: Prisma.Decimal) {
+  const desdeSiempre = new Date(0);
+  const cobradas = await tx.payment.count({ where: liquidacionesCobradasDesde(contractId, desdeSiempre) });
+  if (cobradas > 0) {
+    throw new Error(
+      `Este contrato ya tiene ${cobradas} liquidación(es) cobradas o enviadas en el sistema: no se puede corregir el alquiler inicial automáticamente.`
+    );
+  }
+
+  let revertidas = 0;
+  while ((await tx.indexation.count({ where: { contractId } })) > 0) {
+    await revertirUltimaActualizacionEnTx(tx, contractId);
+    revertidas++;
+  }
+
+  await tx.contract.update({ where: { id: contractId }, data: { rentAmount: monto } });
+  await propagarMontoEnTx(tx, contractId, desdeSiempre, monto);
+  return { revertidas };
+}
+
 // --- Lectura para la pantalla ------------------------------------------
 
 export async function getEstadoIndices() {
