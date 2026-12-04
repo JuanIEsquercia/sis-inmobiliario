@@ -1,6 +1,6 @@
 import { optionalInt, optionalStr, requiredStr } from "@/lib/form-utils";
 import { toTitleCase } from "@/lib/text-normalize";
-import { codigoDeUnidad, normalizarCodigo } from "@/lib/property-codes";
+import { codigoDeUnidad, normalizarCodigo, unidadDelCodigo } from "@/lib/property-codes";
 import type { Prisma } from "@/generated/prisma/client";
 
 // Devuelve el id de un Client existente (si vino `${prefix}.clientId`
@@ -85,15 +85,43 @@ export async function resolveClientOptional(
 // propertyCode como red de seguridad si se tipeó a mano un código que
 // ya existe en vez de elegirlo con UnitPicker.
 //
-// Si se marcó "es un lote o departamento" (loteos y desarrollos), el
-// código queda "4/Lote 2 Mz 3" y la unidad se vincula sola a la ficha 4:
-// la operación es sobre esa unidad, no sobre la propiedad entera.
+// Alcance de la operación (UnitPicker, "unit.alcance"): sobre la
+// propiedad entera o sobre una unidad dentro de ella (un lote de un
+// loteo, un departamento de un edificio). Si es una unidad, el código
+// queda "4/Lote 2 Mz 3" y la unidad se vincula sola a la ficha 4. Vale
+// tanto al crear la propiedad desde el selector como al elegir una ya
+// cargada: en ese caso se crea (o se reutiliza, si ya existe) la unidad
+// dentro de la elegida.
 export async function resolveUnit(tx: Prisma.TransactionClient, formData: FormData): Promise<number> {
+  const esUnidad = formData.get("unit.alcance") === "unidad";
   const existingId = optionalInt(formData.get("unit.id"));
-  if (existingId) return existingId;
+
+  if (existingId) {
+    if (!esUnidad) return existingId;
+    const base = await tx.unit.findUniqueOrThrow({ where: { id: existingId } });
+    // Ya es una unidad ("4/Lote 2"): no se anida otra adentro.
+    if (unidadDelCodigo(base.propertyCode)) return existingId;
+    const propertyCode = codigoDeUnidad(base.propertyCode, requiredStr(formData.get("unit.unidad"), "Lote o departamento"));
+    const listingId =
+      base.listingId ??
+      (await tx.listing.findFirst({ where: { code: normalizarCodigo(base.propertyCode) ?? base.propertyCode }, select: { id: true } }))?.id ??
+      null;
+    const unit = await tx.unit.upsert({
+      where: { propertyCode },
+      create: {
+        propertyCode,
+        address: optionalStr(formData.get("unit.address")) ?? base.address,
+        city: base.city,
+        region: base.region,
+        propertyType: base.propertyType,
+        listingId,
+      },
+      update: {},
+    });
+    return unit.id;
+  }
 
   const codigo = requiredStr(formData.get("unit.propertyCode"), "Código de propiedad");
-  const esUnidad = formData.get("unit.esUnidad") === "on";
   const propertyCode = esUnidad
     ? codigoDeUnidad(codigo, requiredStr(formData.get("unit.unidad"), "Lote o departamento"))
     : codigo;
