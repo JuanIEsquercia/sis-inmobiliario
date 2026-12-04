@@ -18,6 +18,7 @@ import {
   corregirEsquemaActualizacion,
   saldarLiquidacionesContrato,
   corregirCodigoPropiedad,
+  corregirAlquilerInicial,
   revertirUltimaActualizacion,
 } from "../actions";
 import { FormWithFeedback } from "@/components/backoffice/FormWithFeedback";
@@ -30,6 +31,7 @@ import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton
 import { EditableAgentesCard } from "@/components/backoffice/EditableAgentesCard";
 import { EditableRenovacionCard } from "@/components/backoffice/EditableRenovacionCard";
 import { EditableActualizacionCard } from "@/components/backoffice/EditableActualizacionCard";
+import { CorregirAlquilerInicial } from "@/components/backoffice/CorregirAlquilerInicial";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 
 const statusLabels: Record<string, string> = {
@@ -290,6 +292,16 @@ export default async function ContractDetailPage({ params }: PageProps) {
                 <dt className="text-[10px] font-bold text-muted uppercase tracking-wider mb-0.5">Alquiler actual</dt>
                 <dd className="font-bold text-lg text-foreground">
                   {contract.currency} {contract.rentAmount.toString()}
+                  {/* Solo ADMIN, como corregir el esquema: arregla un
+                      error de carga. El servidor lo vuelve a validar. */}
+                  {contract.isAdministered && profile.role === "ADMIN" && (
+                    <CorregirAlquilerInicial
+                      currency={contract.currency}
+                      inicialActual={(contract.indexations.at(-1)?.previousAmount ?? contract.rentAmount).toString()}
+                      actualizaciones={contract.indexations.length}
+                      action={corregirAlquilerInicial.bind(null, contract.id)}
+                    />
+                  )}
                 </dd>
               </div>
               {/* Solo si administramos — para una colocación esta línea

@@ -35,7 +35,11 @@ import {
   requiredStr,
 } from "@/lib/form-utils";
 import { Prisma, type DocumentType } from "@/generated/prisma/client";
-import { escribirActualizacionEnTx, revertirUltimaActualizacionEnTx } from "@/lib/actualizaciones";
+import {
+  corregirAlquilerInicialEnTx,
+  escribirActualizacionEnTx,
+  revertirUltimaActualizacionEnTx,
+} from "@/lib/actualizaciones";
 import { actualizarValoresIndices } from "@/lib/indices-fuentes";
 import { claveFecha, esIndiceAutomatico, fechasDeIndice, inicioDelPeriodo, proponerAjuste } from "@/lib/indices";
 
@@ -1578,6 +1582,52 @@ export async function corregirCodigoPropiedad(
       return { ok: false, error: err.message };
     }
     console.error("[corregirCodigoPropiedad]", err);
+    return { ok: false, error: "No se pudo guardar por un problema de conexión con la base. Probá de nuevo." };
+  }
+}
+
+// "Corregir alquiler inicial" de la ficha del contrato, para un monto mal
+// cargado en el alta. Solo ADMIN, igual que corregir el esquema: arregla
+// un error de carga, no es parte de la operación diaria. Qué hace y
+// cuándo no se puede: ver corregirAlquilerInicialEnTx.
+export async function corregirAlquilerInicial(
+  contractId: number,
+  _prev: ActionResult | null,
+  formData: FormData
+): Promise<ActionResult> {
+  const profile = await requireAdmin();
+
+  try {
+    const monto = new Prisma.Decimal(requiredDecimal(formData.get("rentAmount"), "Alquiler inicial"));
+    if (monto.lte(0)) return { ok: false, error: "El alquiler tiene que ser mayor a cero." };
+
+    const contract = await withRetry(() =>
+      prisma.contract.findUniqueOrThrow({ where: { id: contractId }, select: { isAdministered: true, currency: true } })
+    );
+    if (!contract.isAdministered) {
+      return { ok: false, error: "Este contrato no se administra: no tiene liquidaciones ni actualizaciones." };
+    }
+
+    const { revertidas } = await withRetry(() =>
+      prisma.$transaction((tx) => corregirAlquilerInicialEnTx(tx, contractId, monto), { timeout: 30000, maxWait: 15000 })
+    );
+    console.log(
+      `[corregirAlquilerInicial] contrato ${contractId} → ${monto.toString()} por ${profile.id}; ${revertidas} actualización(es) revertidas`
+    );
+    revalidatePath(`/backoffice/administraciones/${contractId}`);
+    revalidatePath("/backoffice/administraciones");
+    revalidatePath("/backoffice/administraciones/actualizaciones");
+
+    const extra =
+      revertidas > 0
+        ? ` Se revirtieron ${revertidas} actualización(es): volvé a aplicarlas desde Actualizaciones para que se calculen sobre el valor correcto.`
+        : "";
+    return { ok: true, message: `Listo: el alquiler inicial quedó en ${contract.currency} ${monto.toString()}.${extra}` };
+  } catch (err) {
+    if (err instanceof Error && !(err instanceof Prisma.PrismaClientKnownRequestError)) {
+      return { ok: false, error: err.message };
+    }
+    console.error("[corregirAlquilerInicial]", err);
     return { ok: false, error: "No se pudo guardar por un problema de conexión con la base. Probá de nuevo." };
   }
 }
