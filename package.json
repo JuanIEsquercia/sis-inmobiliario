@@ -31,6 +31,9 @@
     "local:verificar:migracion": "node scripts/local/run.mjs tsx scripts/verificar-migracion.ts",
     "respaldo": "tsx scripts/respaldo-feed.ts",
     "respaldo:base": "node scripts/respaldo-base.mjs",
+    "foto-estados": "tsx scripts/foto-estados.ts",
+    "restaurar-estados": "tsx scripts/restaurar-estados.ts",
+    "local:restaurar-estados": "node scripts/local/run.mjs tsx scripts/restaurar-estados.ts",
     "test": "tsx scripts/tests/reglas.test.ts"
   },
   "dependencies": {
