@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, useTransition } from "react";
 import { buscarUnidades } from "@/app/backoffice/(app)/administraciones/actions";
 import { PROPERTY_TYPES } from "@/lib/property-types";
+import { unidadDelCodigo } from "@/lib/property-codes";
 
 export interface UnitOption {
   id: number;
@@ -26,7 +27,8 @@ export function UnitPicker({
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<UnitOption[]>([]);
   const [showNew, setShowNew] = useState(false);
-  const [esUnidad, setEsUnidad] = useState(false);
+  // null = todavía no se eligió (la pregunta es obligatoria).
+  const [esUnidad, setEsUnidad] = useState<boolean | null>(null);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   // Se prende cuando el navegador frenó el envío por falta de unidad
@@ -78,12 +80,22 @@ export function UnitPicker({
           </div>
           <button
             type="button"
-            onClick={() => setSelected(null)}
+            onClick={() => {
+              setSelected(null);
+              setEsUnidad(null);
+            }}
             className="text-xs font-semibold text-accent hover:text-accent-strong transition-colors cursor-pointer"
           >
             Cambiar
           </button>
         </div>
+        {/* Si lo elegido ya es una unidad ("4/Lote 2") no hay nada que
+            preguntar. Si es una propiedad, se pregunta siempre: en un
+            loteo o un edificio la ficha es una sola, pero cada contrato o
+            venta es sobre un lote o departamento distinto. */}
+        {!unidadDelCodigo(selected.propertyCode) && (
+          <AlcanceOperacion esUnidad={esUnidad} onChange={setEsUnidad} direccionBase={selected.address} />
+        )}
       </div>
     );
   }
@@ -98,6 +110,7 @@ export function UnitPicker({
             onClick={() => {
               setShowNew(true);
               setBlocked(false);
+              setEsUnidad(null);
             }}
             className="text-xs font-semibold text-accent hover:underline cursor-pointer"
           >
@@ -146,6 +159,7 @@ export function UnitPicker({
                     type="button"
                     onClick={() => {
                       setSelected(u);
+                      setEsUnidad(null);
                       setQuery("");
                       setResults([]);
                       setBlocked(false);
@@ -171,25 +185,7 @@ export function UnitPicker({
               </label>
               <input name="unit.propertyCode" placeholder="Ej. 359" required className="field w-full" />
             </div>
-            {/* Loteos y desarrollos: la operación es sobre un lote o un
-                departamento, no sobre la propiedad entera. Queda con código
-                "4/Lote 2 Mz 3" y se vincula sola a la ficha 4. */}
-            <label className="flex items-start gap-2 text-xs text-foreground/80 cursor-pointer">
-              <input
-                type="checkbox"
-                name="unit.esUnidad"
-                checked={esUnidad}
-                onChange={(e) => setEsUnidad(e.target.checked)}
-                className="mt-0.5"
-              />
-              <span>Es un lote o departamento dentro de esa propiedad (loteo, edificio)</span>
-            </label>
-            {esUnidad && (
-              <div className="flex flex-col gap-1 w-full">
-                <label className="text-xs font-semibold text-foreground/80">Lote o departamento *</label>
-                <input name="unit.unidad" placeholder="Ej. Lote 2 Mz 3, 9° B" required className="field w-full" />
-              </div>
-            )}
+            <AlcanceOperacion esUnidad={esUnidad} onChange={setEsUnidad} />
             <div className="flex flex-col gap-1 w-full">
               <label className="text-xs font-semibold text-foreground/80">Tipo de propiedad</label>
               <select name="unit.propertyType" defaultValue="" className="field w-full">
@@ -222,5 +218,67 @@ export function UnitPicker({
       )}
       {error && <p className="text-xs font-semibold text-accent">{error}</p>}
     </div>
+  );
+}
+
+// ¿La operación es sobre la propiedad entera o sobre una unidad dentro
+// de ella? Obligatorio: el radio required frena el envío si no se
+// eligió. Con "una unidad" se pide cuál (y, si la propiedad ya estaba
+// cargada, su dirección, que arranca con la de la propiedad).
+function AlcanceOperacion({
+  esUnidad,
+  onChange,
+  direccionBase,
+}: {
+  esUnidad: boolean | null;
+  onChange: (v: boolean) => void;
+  direccionBase?: string;
+}) {
+  return (
+    <fieldset className="flex flex-col gap-2 rounded-xl border border-border/80 bg-background/40 p-3">
+      <legend className="px-1 text-xs font-semibold text-foreground/80">¿La operación es sobre…? *</legend>
+      <label className="flex items-start gap-2 text-xs text-foreground/80 cursor-pointer">
+        <input
+          type="radio"
+          name="unit.alcance"
+          value="entera"
+          required
+          checked={esUnidad === false}
+          onChange={() => onChange(false)}
+          className="mt-0.5"
+        />
+        <span>La propiedad entera</span>
+      </label>
+      <label className="flex items-start gap-2 text-xs text-foreground/80 cursor-pointer">
+        <input
+          type="radio"
+          name="unit.alcance"
+          value="unidad"
+          required
+          checked={esUnidad === true}
+          onChange={() => onChange(true)}
+          className="mt-0.5"
+        />
+        <span>Una unidad dentro de ella: un lote de un loteo, un departamento o local de un edificio</span>
+      </label>
+      {esUnidad && (
+        <div className="flex flex-col gap-3 pt-1">
+          <div className="flex flex-col gap-1">
+            <label className="text-xs font-semibold text-foreground/80">Lote o departamento *</label>
+            <input name="unit.unidad" placeholder="Ej. Lote 2 Mz 3, 9° B" required className="field w-full" />
+          </div>
+          {direccionBase !== undefined && (
+            <div className="flex flex-col gap-1">
+              <label className="text-xs font-semibold text-foreground/80">Dirección de la unidad *</label>
+              <input name="unit.address" defaultValue={direccionBase} required className="field w-full" />
+              <span className="text-[11px] text-muted">Completala con el piso y departamento o el lote, si hace falta.</span>
+            </div>
+          )}
+          <p className="text-[11px] text-muted">
+            Si esa unidad ya se usó en otra operación, se reutiliza: no se duplica.
+          </p>
+        </div>
+      )}
+    </fieldset>
   );
 }
