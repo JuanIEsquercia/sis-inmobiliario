@@ -41,6 +41,7 @@ import {
   revertirUltimaActualizacionEnTx,
 } from "@/lib/actualizaciones";
 import { actualizarValoresIndices } from "@/lib/indices-fuentes";
+import { buscarUnidadesYFichas } from "@/lib/buscar-unidades";
 import { claveFecha, esIndiceAutomatico, fechasDeIndice, inicioDelPeriodo, proponerAjuste } from "@/lib/indices";
 
 function guarantorIndices(formData: FormData): number[] {
@@ -91,22 +92,7 @@ export async function buscarClientes(query: string) {
 
 export async function buscarUnidades(query: string) {
   await requirePermission("administraciones.crear");
-  const q = query.trim();
-  if (q.length < 2) return [];
-
-  return withRetry(() =>
-    prisma.unit.findMany({
-      where: {
-        OR: [
-          { propertyCode: { contains: q, mode: "insensitive" } },
-          { address: { contains: q, mode: "insensitive" } },
-        ],
-      },
-      select: { id: true, propertyCode: true, address: true, city: true, propertyType: true },
-      orderBy: { propertyCode: "asc" },
-      take: 8,
-    })
-  );
+  return buscarUnidadesYFichas(query);
 }
 
 // El alta devuelve el error en vez de tirarlo. Antes cualquier validación
