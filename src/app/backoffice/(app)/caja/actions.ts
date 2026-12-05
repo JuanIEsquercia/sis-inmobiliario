@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
+import { buscarUnidadesYFichas } from "@/lib/buscar-unidades";
 import {
   requirePermission,
   requireAnyPermission,
@@ -46,22 +47,7 @@ export async function refrescarEsquema(type: CommissionSchemeType) {
 
 export async function buscarUnidadesCaja(query: string) {
   await requireAnyPermission(["caja.ventas.crear", "caja.tasaciones.crear"]);
-  const q = query.trim();
-  if (q.length < 2) return [];
-
-  return withRetry(() =>
-    prisma.unit.findMany({
-      where: {
-        OR: [
-          { propertyCode: { contains: q, mode: "insensitive" } },
-          { address: { contains: q, mode: "insensitive" } },
-        ],
-      },
-      select: { id: true, propertyCode: true, address: true, city: true, propertyType: true },
-      orderBy: { propertyCode: "asc" },
-      take: 8,
-    })
-  );
+  return buscarUnidadesYFichas(query);
 }
 
 // Igual que buscarClientes (administraciones/actions.ts) pero gateado

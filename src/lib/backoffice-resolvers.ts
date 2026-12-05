@@ -92,9 +92,40 @@ export async function resolveClientOptional(
 // tanto al crear la propiedad desde el selector como al elegir una ya
 // cargada: en ese caso se crea (o se reutiliza, si ya existe) la unidad
 // dentro de la elegida.
+// Se eligió en el selector una ficha que todavía no tiene unidad en el
+// Historial (nunca tuvo una operación): se crea la unidad "entera" con el
+// código, la dirección y el tipo de la ficha, vinculada a ella. Si ya
+// existe una unidad con ese código (cargada a mano), se reutiliza y se
+// vincula a la ficha si no lo estaba.
+async function unidadDeFicha(tx: Prisma.TransactionClient, listingId: number): Promise<number> {
+  const ficha = await tx.listing.findUniqueOrThrow({
+    where: { id: listingId },
+    select: { code: true, title: true, addressName: true, addressNumber: true, addressSearch: true, city: true, region: true, propertyType: true },
+  });
+  if (!ficha.code) throw new Error("Esa ficha no tiene código de propiedad: cargale el código antes de usarla en una operación.");
+  const existente = await tx.unit.findUnique({ where: { propertyCode: ficha.code }, select: { id: true, listingId: true } });
+  if (existente) {
+    if (existente.listingId === null) await tx.unit.update({ where: { id: existente.id }, data: { listingId } });
+    return existente.id;
+  }
+  const calle = [ficha.addressName, ficha.addressNumber].filter(Boolean).join(" ").trim();
+  const unit = await tx.unit.create({
+    data: {
+      propertyCode: ficha.code,
+      address: calle || ficha.addressSearch || ficha.title,
+      city: ficha.city,
+      region: ficha.region,
+      propertyType: ficha.propertyType,
+      listingId,
+    },
+  });
+  return unit.id;
+}
+
 export async function resolveUnit(tx: Prisma.TransactionClient, formData: FormData): Promise<number> {
   const esUnidad = formData.get("unit.alcance") === "unidad";
-  const existingId = optionalInt(formData.get("unit.id"));
+  const listingId = optionalInt(formData.get("unit.listingId"));
+  const existingId = optionalInt(formData.get("unit.id")) ?? (listingId ? await unidadDeFicha(tx, listingId) : null);
 
   if (existingId) {
     if (!esUnidad) return existingId;

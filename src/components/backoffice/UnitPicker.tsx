@@ -5,13 +5,8 @@ import { buscarUnidades } from "@/app/backoffice/(app)/administraciones/actions"
 import { PROPERTY_TYPES } from "@/lib/property-types";
 import { unidadDelCodigo } from "@/lib/property-codes";
 
-export interface UnitOption {
-  id: number;
-  propertyCode: string;
-  address: string;
-  city: string | null;
-  propertyType: string | null;
-}
+import type { UnitOption } from "@/lib/buscar-unidades";
+export type { UnitOption };
 
 // Mismo patrón de "buscar o crear" que ClientPicker, pero para Unit —
 // el código de propiedad (Adinco) es la clave real de búsqueda, ya que
@@ -26,6 +21,9 @@ export function UnitPicker({
   const [selected, setSelected] = useState<UnitOption | null>(initialSelected);
   const [query, setQuery] = useState("");
   const [results, setResults] = useState<UnitOption[]>([]);
+  // Última búsqueda que volvió: el "no hay resultados" se muestra solo
+  // cuando la búsqueda de lo escrito ya terminó.
+  const [buscado, setBuscado] = useState("");
   const [showNew, setShowNew] = useState(false);
   // null = todavía no se eligió (la pregunta es obligatoria).
   const [esUnidad, setEsUnidad] = useState<boolean | null>(null);
@@ -55,11 +53,12 @@ export function UnitPicker({
   }, [missingUnitMessage, selected, showNew]);
 
   useEffect(() => {
-    if (selected || query.trim().length < 2) return;
+    if (selected || !busquedaValida(query)) return;
     const handle = setTimeout(() => {
       startTransition(async () => {
         try {
           setResults(await search(query));
+          setBuscado(query.trim());
         } catch (err) {
           setError(err instanceof Error ? err.message : "No se pudo buscar");
         }
@@ -73,7 +72,11 @@ export function UnitPicker({
       <div className="flex flex-col gap-1.5 w-full">
         <span className="text-xs font-semibold text-foreground/80">Unidad de propiedad</span>
         <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-500/40 bg-emerald-500/5 px-4 py-3 shadow-2xs">
-          <input type="hidden" name="unit.id" value={selected.id} />
+          {selected.id !== null ? (
+            <input type="hidden" name="unit.id" value={selected.id} />
+          ) : (
+            <input type="hidden" name="unit.listingId" value={selected.listingId ?? ""} />
+          )}
           <div className="text-sm text-foreground">
             <span className="font-bold">{selected.propertyCode}</span>
             <span className="ml-2 text-xs font-medium text-muted">· {selected.address}</span>
@@ -151,10 +154,13 @@ export function UnitPicker({
             </p>
           )}
           {pending && <p className="text-xs text-muted">Buscando…</p>}
-          {query.trim().length >= 2 && results.length > 0 && (
+          {busquedaValida(query) && !pending && buscado === query.trim() && results.length === 0 && (
+            <p className="text-xs text-muted">No hay propiedades con ese código o dirección. Si es nueva, usá &quot;+ Crear unidad nueva&quot;.</p>
+          )}
+          {busquedaValida(query) && results.length > 0 && (
             <ul className="flex flex-col gap-1.5 rounded-xl border border-border/80 bg-surface p-1.5 shadow-sm max-h-48 overflow-y-auto">
               {results.map((u) => (
-                <li key={u.id}>
+                <li key={u.id ?? `ficha-${u.listingId}`}>
                   <button
                     type="button"
                     onClick={() => {
@@ -168,6 +174,7 @@ export function UnitPicker({
                   >
                     <span className="font-bold text-foreground">{u.propertyCode}</span>{" "}
                     <span className="text-xs text-muted">· {u.address}</span>
+                    {u.id === null && <span className="ml-2 text-[10px] text-muted/80">(ficha, sin operaciones todavía)</span>}
                   </button>
                 </li>
               ))}
@@ -281,4 +288,10 @@ function AlcanceOperacion({
       )}
     </fieldset>
   );
+}
+
+// Un número solo (un código) ya alcanza; texto, desde 2 letras.
+function busquedaValida(q: string): boolean {
+  const t = q.trim();
+  return /^\d+$/.test(t) || t.length >= 2;
 }
