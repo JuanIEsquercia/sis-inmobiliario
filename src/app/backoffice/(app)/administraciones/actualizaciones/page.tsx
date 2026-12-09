@@ -12,6 +12,7 @@ import { actualizarRenovacionEsperada, aplicarIndexacion, aplicarActualizacionAu
 import { getEstadoIndices, getPropuestas } from "@/lib/actualizaciones";
 import { claveFecha, mesesIPCIncluidos } from "@/lib/indices";
 import { AplicarActualizacionDialog, type DetalleActualizacion } from "@/components/backoffice/AplicarActualizacionDialog";
+import { conDesde, rutaConParams } from "@/lib/navegacion";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
 // Fechas de índice: guardadas a medianoche UTC, se formatean en UTC para
@@ -39,6 +40,13 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
   const canIndexar = profile.permissions.includes("administraciones.indexacion");
   const scope = await getContractGroupScope(profile);
   const q = (await searchParams).q?.trim() || undefined;
+  // El contrato que abras vuelve a esta pantalla, a la misma sección
+  // (atrasadas o por vencer) y con la misma búsqueda.
+  const hrefContrato = (id: number, seccion: "actualizaciones-atrasadas" | "contratos-por-vencer") =>
+    conDesde(
+      `/backoffice/administraciones/${id}`,
+      `${rutaConParams("/backoffice/administraciones/actualizaciones", { q })}#${seccion}`
+    );
   const [contracts, nearingEnd, indexTypes, estadoIndices] = await Promise.all([
     getContractsDueForIndexation(scope, 30, q),
     getContractsNearingEnd(scope, 60, q),
@@ -240,7 +248,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                   <div className="space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <Link
-                        href={`/backoffice/administraciones/${c.id}`}
+                        href={hrefContrato(c.id, "actualizaciones-atrasadas")}
                         className="text-sm font-bold text-foreground hover:text-accent leading-snug"
                       >
                         {c.unit.address}
@@ -285,7 +293,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                       )}
 
                       <Link
-                        href={`/backoffice/administraciones/${c.id}`}
+                        href={hrefContrato(c.id, "actualizaciones-atrasadas")}
                         className="flex w-full items-center justify-center rounded-xl border border-border bg-surface px-4 py-2.5 text-xs font-bold text-foreground hover:bg-background transition-colors"
                       >
                         Abrir contrato
@@ -321,7 +329,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                       <span className="block text-[10px] text-muted/70">N° {c.id}</span>
                     </td>
                     <td>
-                      <Link href={`/backoffice/administraciones/${c.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">
+                      <Link href={hrefContrato(c.id, "actualizaciones-atrasadas")} className="font-semibold text-foreground hover:text-accent hover:underline">
                         {c.unit.address}
                       </Link>
                     </td>
@@ -377,7 +385,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                     <div className="space-y-1">
                       <div className="flex items-start justify-between gap-2">
                         <Link
-                          href={`/backoffice/administraciones/${c.id}`}
+                          href={hrefContrato(c.id, "contratos-por-vencer")}
                           className="text-sm font-bold text-foreground hover:text-accent leading-snug"
                         >
                           {c.unit.address}
@@ -412,7 +420,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                           {renderRenovacionControl(c)}
                         </div>
                         <Link
-                          href={`/backoffice/administraciones/${c.id}`}
+                          href={hrefContrato(c.id, "contratos-por-vencer")}
                           className="flex w-full items-center justify-center rounded-xl border border-border bg-surface px-4 py-2.5 text-xs font-bold text-foreground hover:bg-background transition-colors"
                         >
                           Abrir contrato
@@ -444,7 +452,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                       <span className="block text-[10px] text-muted/70">N° {c.id}</span>
                     </td>
                     <td>
-                      <Link href={`/backoffice/administraciones/${c.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">
+                      <Link href={hrefContrato(c.id, "contratos-por-vencer")} className="font-semibold text-foreground hover:text-accent hover:underline">
                         {c.unit.address}
                       </Link>
                     </td>

@@ -7,6 +7,7 @@ import { actualizarCliente } from "../actions";
 import { DatePicker } from "@/components/backoffice/DatePicker";
 import { VisitasTabla } from "@/components/backoffice/VisitasTabla";
 import { alcanceVisitas, getVisitasDe } from "@/lib/visitas";
+import { conDesde } from "@/lib/navegacion";
 
 const statusLabels: Record<string, string> = {
   ACTIVO: "Activo",
@@ -86,7 +87,7 @@ export default async function ClienteDetailPage({ params }: PageProps) {
             {client.contractsAsTenant.map((c) => (
               <li key={c.id} className="rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between">
-                  <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
+                  <Link href={conDesde(`/backoffice/administraciones/${c.id}`, `/backoffice/clientes/${id}`)} className="font-medium text-foreground hover:underline">
                     {c.unit.address}
                   </Link>
                   <span className="text-xs text-muted">{statusLabels[c.status]}</span>
@@ -114,7 +115,7 @@ export default async function ClienteDetailPage({ params }: PageProps) {
             {client.contractsAsOwner.map((c) => (
               <li key={c.id} className="rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between">
-                  <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
+                  <Link href={conDesde(`/backoffice/administraciones/${c.id}`, `/backoffice/clientes/${id}`)} className="font-medium text-foreground hover:underline">
                     {c.unit.address}
                   </Link>
                   <span className="text-xs text-muted">{statusLabels[c.status]}</span>
@@ -138,7 +139,7 @@ export default async function ClienteDetailPage({ params }: PageProps) {
               <li key={g.id} className="rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between">
                   <Link
-                    href={`/backoffice/administraciones/${g.contract.id}`}
+                    href={conDesde(`/backoffice/administraciones/${g.contract.id}`, `/backoffice/clientes/${id}`)}
                     className="font-medium text-foreground hover:underline"
                   >
                     {g.contract.unit.address}
