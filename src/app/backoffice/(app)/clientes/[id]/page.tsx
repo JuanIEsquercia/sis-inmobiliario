@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
@@ -7,6 +8,7 @@ import { actualizarCliente } from "../actions";
 import { DatePicker } from "@/components/backoffice/DatePicker";
 import { VisitasTabla } from "@/components/backoffice/VisitasTabla";
 import { alcanceVisitas, getVisitasDe } from "@/lib/visitas";
+import { conDesde, destinoVolver } from "@/lib/navegacion";
 
 const statusLabels: Record<string, string> = {
   ACTIVO: "Activo",
@@ -23,11 +25,13 @@ function toDateInputValue(d: Date | null): string {
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
-export default async function ClienteDetailPage({ params }: PageProps) {
+export default async function ClienteDetailPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("clientes.ver");
   const { id } = await params;
+  const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) notFound();
 
@@ -43,6 +47,13 @@ export default async function ClienteDetailPage({ params }: PageProps) {
 
   return (
     <div className="max-w-6xl w-full mx-auto">
+      <RutaNavegacion
+        migas={[
+          { label: "Clientes", href: "/backoffice/clientes" },
+          { label: `${client.firstName} ${client.lastName}` },
+        ]}
+        volver={destinoVolver(desde, { href: "/backoffice/clientes", label: "Clientes" })}
+      />
       <h1 className="mb-6 text-xl font-semibold text-foreground">
         {client.firstName} {client.lastName}
       </h1>
@@ -86,7 +97,7 @@ export default async function ClienteDetailPage({ params }: PageProps) {
             {client.contractsAsTenant.map((c) => (
               <li key={c.id} className="rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between">
-                  <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
+                  <Link href={conDesde(`/backoffice/administraciones/${c.id}`, `/backoffice/clientes/${id}`)} className="font-medium text-foreground hover:underline">
                     {c.unit.address}
                   </Link>
                   <span className="text-xs text-muted">{statusLabels[c.status]}</span>
@@ -114,7 +125,7 @@ export default async function ClienteDetailPage({ params }: PageProps) {
             {client.contractsAsOwner.map((c) => (
               <li key={c.id} className="rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between">
-                  <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
+                  <Link href={conDesde(`/backoffice/administraciones/${c.id}`, `/backoffice/clientes/${id}`)} className="font-medium text-foreground hover:underline">
                     {c.unit.address}
                   </Link>
                   <span className="text-xs text-muted">{statusLabels[c.status]}</span>
@@ -138,7 +149,7 @@ export default async function ClienteDetailPage({ params }: PageProps) {
               <li key={g.id} className="rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between">
                   <Link
-                    href={`/backoffice/administraciones/${g.contract.id}`}
+                    href={conDesde(`/backoffice/administraciones/${g.contract.id}`, `/backoffice/clientes/${id}`)}
                     className="font-medium text-foreground hover:underline"
                   >
                     {g.contract.unit.address}

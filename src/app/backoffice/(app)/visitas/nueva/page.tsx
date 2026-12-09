@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { redirect } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -31,6 +33,13 @@ export default async function PedirLlavePage({ searchParams }: PageProps) {
     }
     return (
       <div className="max-w-xl">
+        <SeccionTabs ruta="/backoffice/visitas/nueva" />
+        <RutaNavegacion
+          migas={[
+            { label: "Visitas y llaves", href: "/backoffice/visitas" },
+            { label: "Pedir llave" },
+          ]}
+        />
         <h1 className="mb-1 text-xl font-semibold text-foreground">Pedir llave</h1>
         <p className="mb-6 text-sm text-muted">Elegí la propiedad por su código. También se puede pedir desde la ficha de la propiedad.</p>
         <form className="flex gap-2">
@@ -78,9 +87,14 @@ export default async function PedirLlavePage({ searchParams }: PageProps) {
 
   return (
     <div className="max-w-3xl w-full mx-auto">
-      <Link href={`/backoffice/propiedades/${listing.id}`} className="mb-2 inline-block text-xs text-accent hover:underline">
-        ← Ficha de la propiedad
-      </Link>
+      <SeccionTabs ruta="/backoffice/visitas/nueva" />
+      <RutaNavegacion
+        migas={[
+          { label: "Visitas y llaves", href: "/backoffice/visitas" },
+          { label: "Pedir llave" },
+        ]}
+        volver={{ href: `/backoffice/propiedades/${listing.id}`, label: "Ficha de la propiedad" }}
+      />
       <h1 className="mb-1 text-xl font-semibold text-foreground">Pedir llave para visita</h1>
       <p className="mb-6 text-sm text-muted">
         Código {listing.code ?? "—"} · {listing.address ?? listing.contentTitle ?? listing.title}

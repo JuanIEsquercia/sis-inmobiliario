@@ -1,4 +1,6 @@
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { getCarterasParaAlta, getConcepts, getContractById, getIndexTypes } from "@/lib/alquileres";
 import { getAgents, getActiveCommissionScheme, toRepartoSchemeInfo } from "@/lib/caja";
 import { GuarantorFields } from "@/components/backoffice/GuarantorFields";
@@ -44,6 +46,16 @@ export default async function NuevoContratoPage({ searchParams }: PageProps) {
 
   return (
     <div className="max-w-6xl w-full mx-auto">
+      <SeccionTabs ruta="/backoffice/administraciones/nuevo" />
+      <RutaNavegacion
+        migas={[
+          { label: "Administraciones", href: "/backoffice/administraciones" },
+          ...(sourceContract
+            ? [{ label: `Contrato N° ${sourceContract.id}`, href: `/backoffice/administraciones/${sourceContract.id}` }]
+            : []),
+          { label: sourceContract ? "Renovar contrato" : "Nuevo contrato" },
+        ]}
+      />
       <h1 className={sourceContract ? "mb-1 text-xl font-semibold text-foreground" : "mb-6 text-xl font-semibold text-foreground"}>
         {sourceContract ? "Renovar contrato" : "Nuevo contrato"}
       </h1>

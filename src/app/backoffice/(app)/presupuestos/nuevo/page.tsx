@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { requirePermission } from "@/lib/auth";
 import { crearPresupuesto } from "../actions";
@@ -16,6 +18,13 @@ export default async function NuevoPresupuestoPage({ searchParams }: PageProps) 
   if (!type) {
     return (
       <div className="max-w-3xl">
+        <SeccionTabs ruta="/backoffice/presupuestos/nuevo" />
+        <RutaNavegacion
+          migas={[
+            { label: "Presupuestador", href: "/backoffice/presupuestos" },
+            { label: "Nuevo presupuesto" },
+          ]}
+        />
         <h1 className="mb-1 text-xl font-bold text-foreground">Nuevo presupuesto</h1>
         <p className="mb-6 text-sm text-muted">Elegí qué tipo de presupuesto vas a armar.</p>
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -40,9 +49,14 @@ export default async function NuevoPresupuestoPage({ searchParams }: PageProps) 
 
   return (
     <div className="max-w-6xl">
-      <Link href="/backoffice/presupuestos/nuevo" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
-        ← Elegir otro tipo
-      </Link>
+      <SeccionTabs ruta="/backoffice/presupuestos/nuevo" />
+      <RutaNavegacion
+        migas={[
+          { label: "Presupuestador", href: "/backoffice/presupuestos" },
+          { label: "Nuevo presupuesto", href: "/backoffice/presupuestos/nuevo" },
+          { label: type === "ALQUILER" ? "Alquiler" : "Venta" },
+        ]}
+      />
       <h1 className="mb-6 text-2xl font-bold text-foreground">
         Nuevo presupuesto de {type === "ALQUILER" ? "Alquiler" : "Venta"}
       </h1>

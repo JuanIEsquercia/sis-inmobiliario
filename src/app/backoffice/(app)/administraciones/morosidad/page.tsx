@@ -1,9 +1,13 @@
 import Link from "next/link";
 import { getMoraChargesSummary, getOverduePayments, moraBucketFor } from "@/lib/alquileres";
+import { conDesde } from "@/lib/navegacion";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
-import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
+
+// Las fichas que se abren desde acá vuelven a Morosidad (ver lib/navegacion.ts).
+const ESTA_PANTALLA = "/backoffice/administraciones/morosidad";
 
 const monthNames = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -47,7 +51,7 @@ export default async function MorosidadPage() {
   return (
     <div className="space-y-8">
       <div>
-        <AdministracionesTabs active="morosidad" />
+        <SeccionTabs ruta="/backoffice/administraciones/morosidad" />
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Morosidad</h1>
         <p className="mt-1 text-xs sm:text-sm text-muted">
           Seguimiento de atrasos vigentes y de los intereses por mora cargados a lo largo del tiempo.
@@ -93,7 +97,8 @@ export default async function MorosidadPage() {
                     <div className="space-y-1">
                       <div className="flex items-start justify-between gap-2">
                         <Link
-                          href={`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`}
+                          href={conDesde(`/backoffice/administraciones/${p.contractId}`, ESTA_PANTALLA)}
+                          title="Abrir el contrato"
                           className="text-sm font-bold text-foreground hover:text-accent leading-snug"
                         >
                           {p.address}
@@ -109,7 +114,13 @@ export default async function MorosidadPage() {
 
                     <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-3">
                       <div>
-                        <span className="block text-[10px] uppercase tracking-wider text-muted">{periodo}</span>
+                        <Link
+                          href={conDesde(`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`, ESTA_PANTALLA)}
+                          title="Abrir la liquidación"
+                          className="block text-[10px] font-semibold uppercase tracking-wider text-accent hover:underline"
+                        >
+                          {periodo}
+                        </Link>
                         <span className="text-base font-bold text-foreground tabular-nums">
                           {p.currency} {fmtMoney(p.saldo)}
                         </span>
@@ -132,7 +143,7 @@ export default async function MorosidadPage() {
                           <DetailRow label="Días de mora" value={`${p.daysLate} días`} />
                         </div>
                         <Link
-                          href={`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`}
+                          href={conDesde(`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`, ESTA_PANTALLA)}
                           className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
                         >
                           Ir a la liquidación
@@ -162,15 +173,22 @@ export default async function MorosidadPage() {
                     <td className="text-muted font-medium">{p.propertyCode}</td>
                     <td>
                       <Link
-                        href={`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`}
+                        href={conDesde(`/backoffice/administraciones/${p.contractId}`, ESTA_PANTALLA)}
+                        title="Abrir el contrato"
                         className="font-semibold text-foreground hover:text-accent hover:underline"
                       >
                         {p.address}
                       </Link>
                     </td>
                     <td className="text-muted">{p.tenantName}</td>
-                    <td className="text-muted">
-                      {monthNames[p.periodMonth - 1]} {p.periodYear}
+                    <td>
+                      <Link
+                        href={conDesde(`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.paymentId}`, ESTA_PANTALLA)}
+                        title="Abrir la liquidación"
+                        className="font-semibold text-accent hover:underline whitespace-nowrap"
+                      >
+                        {monthNames[p.periodMonth - 1]} {p.periodYear}
+                      </Link>
                     </td>
                     <td className="font-semibold text-foreground whitespace-nowrap">
                       {p.currency} {fmtMoney(p.saldo)}
@@ -217,7 +235,7 @@ export default async function MorosidadPage() {
                   <div className="space-y-1">
                     <div className="flex items-start justify-between gap-2">
                       <Link
-                        href={`/backoffice/administraciones/${r.contractId}`}
+                        href={conDesde(`/backoffice/administraciones/${r.contractId}`, ESTA_PANTALLA)}
                         className="text-sm font-bold text-foreground hover:text-accent leading-snug"
                       >
                         {r.address}
@@ -247,7 +265,7 @@ export default async function MorosidadPage() {
                         <DetailRow label="Total cargado" value={`${r.currency} ${fmtMoney(r.total)}`} highlight />
                       </div>
                       <Link
-                        href={`/backoffice/administraciones/${r.contractId}`}
+                        href={conDesde(`/backoffice/administraciones/${r.contractId}`, ESTA_PANTALLA)}
                         className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
                       >
                         Ver contrato
@@ -275,7 +293,7 @@ export default async function MorosidadPage() {
                     <td className="text-muted font-medium">{r.propertyCode}</td>
                     <td>
                       <Link
-                        href={`/backoffice/administraciones/${r.contractId}`}
+                        href={conDesde(`/backoffice/administraciones/${r.contractId}`, ESTA_PANTALLA)}
                         className="font-semibold text-foreground hover:text-accent hover:underline"
                       >
                         {r.address}

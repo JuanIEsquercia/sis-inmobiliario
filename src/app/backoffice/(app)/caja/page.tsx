@@ -1,6 +1,6 @@
 import { requirePermission, cajaOwnerId } from "@/lib/auth";
 import { getCashMovements, getCashMovementTotals } from "@/lib/caja";
-import { CajaTabs } from "@/components/backoffice/CajaTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import type { CashMovementSource } from "@/generated/prisma/client";
 
@@ -35,7 +35,7 @@ export default async function CajaPage() {
 
   return (
     <div className="space-y-6">
-      <CajaTabs active="movimientos" />
+      <SeccionTabs ruta="/backoffice/caja" />
 
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Movimientos de Caja</h1>

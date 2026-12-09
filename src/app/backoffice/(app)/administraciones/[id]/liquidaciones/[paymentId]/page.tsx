@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import Link from "next/link";
 import { getPaymentById, paymentBreakdown, ownerSettlement, clientLabel } from "@/lib/alquileres";
@@ -13,6 +14,8 @@ import {
   quitarConceptoLiquidacion,
 } from "../../../actions";
 import { DatePicker } from "@/components/backoffice/DatePicker";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { destinoVolver } from "@/lib/navegacion";
 
 const monthNames = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -31,11 +34,13 @@ const paymentStatusLabels: Record<string, string> = {
 
 interface PageProps {
   params: Promise<{ id: string; paymentId: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
-export default async function LiquidacionDetailPage({ params }: PageProps) {
+export default async function LiquidacionDetailPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("administraciones.ver");
   const { id, paymentId } = await params;
+  const { desde } = await searchParams;
   const numericPaymentId = Number(paymentId);
   if (!Number.isFinite(numericPaymentId)) notFound();
 
@@ -59,14 +64,19 @@ export default async function LiquidacionDetailPage({ params }: PageProps) {
   return (
     <div className="max-w-6xl w-full mx-auto">
       {/* Cabecera Superior Ampliada */}
+      {/* "Volver" a donde estabas (Liquidaciones de un mes, Morosidad, el
+          panel...), no siempre al contrato: ver lib/navegacion.ts. */}
+      <SeccionTabs ruta={`/backoffice/administraciones/${id}/liquidaciones/${paymentId}`} desde={desde} />
+      <RutaNavegacion
+        migas={[
+          { label: "Administraciones", href: "/backoffice/administraciones" },
+          { label: `Contrato N° ${id}`, href: `/backoffice/administraciones/${id}` },
+          { label: `Liquidación ${monthNames[payment.periodMonth - 1]} ${payment.periodYear}` },
+        ]}
+        volver={destinoVolver(desde, { href: `/backoffice/administraciones/${id}`, label: `Contrato N° ${id}` })}
+      />
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-border/50 pb-4">
         <div>
-          <Link href={`/backoffice/administraciones/${id}`} className="text-xs font-semibold uppercase tracking-wider text-accent hover:underline flex items-center gap-1.5 mb-2">
-            <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
-              <path strokeLinecap="round" strokeLinejoin="round" d="M15 19l-7-7 7-7" />
-            </svg>
-            Volver al contrato
-          </Link>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
             Liquidación {monthNames[payment.periodMonth - 1]} {payment.periodYear}
           </h1>

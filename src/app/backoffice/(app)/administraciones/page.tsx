@@ -2,12 +2,13 @@ import Link from "next/link";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getContracts, getContractGroups, clientLabel } from "@/lib/alquileres";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
-import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { SelectAllCheckbox } from "@/components/backoffice/SelectAllCheckbox";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { asignarContratosAGrupo, finalizarContrato } from "./actions";
+import { conDesde, rutaConParams } from "@/lib/navegacion";
 
 const statusLabels: Record<string, string> = {
   ACTIVO: "Activo",
@@ -33,13 +34,18 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
     canManageGroups ? getContractGroups() : Promise.resolve([]),
   ]);
 
+  // Con una búsqueda activa, el contrato que abras vuelve a esa misma
+  // búsqueda. Sin búsqueda no hace falta: su "Volver" ya trae acá.
+  const hrefContrato = (id: number) =>
+    conDesde(`/backoffice/administraciones/${id}`, q ? rutaConParams("/backoffice/administraciones", { q }) : null);
+
   // Métricas
   const totalActivos = contracts.filter((c) => c.status === "ACTIVO").length;
   const conIndexacionPendiente = contracts.filter((c) => c.status === "ACTIVO" && c.nextIndexationDueAt).length;
 
   return (
     <div className="space-y-6">
-      <AdministracionesTabs active="contratos" />
+      <SeccionTabs ruta="/backoffice/administraciones" />
 
       {/* Header & Botón Crear */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
@@ -172,7 +178,7 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
                         )}
                       </div>
                       <Link
-                        href={`/backoffice/administraciones/${c.id}`}
+                        href={hrefContrato(c.id)}
                         className="font-bold text-foreground hover:text-accent transition-colors text-base block mt-1"
                       >
                         {c.unit.address}
@@ -237,7 +243,7 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
 
                 <div>
                   <Link
-                    href={`/backoffice/administraciones/${c.id}`}
+                    href={hrefContrato(c.id)}
                     className="flex h-10 w-full items-center justify-center rounded-xl bg-surface border border-border text-xs font-semibold text-foreground hover:bg-background transition-colors"
                   >
                     Ver Ficha de Contrato
@@ -283,7 +289,7 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
                     <span className="block font-sans text-[10px] font-normal text-muted">N° {c.id}</span>
                   </td>
                   <td className="px-4 py-3">
-                    <Link href={`/backoffice/administraciones/${c.id}`} className="font-semibold text-foreground hover:underline">
+                    <Link href={hrefContrato(c.id)} className="font-semibold text-foreground hover:underline">
                       {c.unit.address}
                     </Link>
                   </td>

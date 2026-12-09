@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { requirePermission } from "@/lib/auth";
 import { getAgents } from "@/lib/caja";
 import { alcanceVisitas, getVisitas, puedeGestionarLlaves } from "@/lib/visitas";
@@ -32,6 +33,7 @@ export default async function VisitasPage({ searchParams }: PageProps) {
 
   return (
     <div>
+      <SeccionTabs ruta="/backoffice/visitas" />
       <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-xl font-semibold text-foreground">Tarjetas de visita</h1>
         <Link href="/backoffice/visitas/nueva" className="rounded-lg bg-accent px-4 py-2 text-xs font-bold text-accent-foreground hover:bg-accent-strong">

@@ -9,6 +9,7 @@ import {
 } from "@/lib/alquileres";
 import type { ContractGroupScope } from "@/lib/auth";
 import { contractGroupWhere } from "@/lib/auth";
+import { conDesde } from "@/lib/navegacion";
 
 export interface CurrencyAmount {
   currency: string;
@@ -354,7 +355,8 @@ export async function getUnifiedPendingList(
       currency: p.currency,
       isOverdue: p.dueDate.getTime() < now,
       dueDate: p.dueDate,
-      href: `/backoffice/administraciones/${p.contractId}/liquidaciones/${p.id}`,
+      // Desde el panel: su "Volver" trae de vuelta a esta lista.
+      href: conDesde(`/backoffice/administraciones/${p.contractId}/liquidaciones/${p.id}`, "/backoffice#pendientes-cobro"),
     })),
   ];
 

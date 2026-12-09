@@ -1,7 +1,11 @@
-// Fuente única de verdad para la navegación del backoffice — la usa el
-// Sidebar (con sus propios íconos, definidos aparte) y el buscador
-// global (Ctrl+K) para poder saltar directo a una sección o subsección
-// sin pasar por el menú. Un cambio acá se refleja en los dos lugares.
+// Fuente única de verdad para la navegación del backoffice: nombres,
+// permisos y subsecciones. La usan el menú lateral, la barra de accesos
+// del celular, las pestañas de cada sección (SeccionTabs), los "Volver"
+// (lib/navegacion.ts) y el buscador global (Ctrl+K). Antes cada uno
+// tenía su copia y se habían desfasado: la barra del celular decía
+// "Alquileres" e "Inicio", y pedía un permiso de Visitas que no existe,
+// así que ese acceso no le aparecía a nadie. Un cambio acá se refleja en
+// todos lados.
 export interface NavChild {
   href: string;
   label: string;
@@ -12,6 +16,8 @@ export interface NavSection {
   href: string;
   label: string;
   permission: string | null;
+  /** Nombre para la barra del celular, donde no entra uno largo. */
+  labelCorto?: string;
   children?: NavChild[];
 }
 
@@ -22,6 +28,7 @@ export const NAV_SECTIONS: NavSection[] = [
   {
     href: "/backoffice/visitas",
     label: "Visitas y llaves",
+    labelCorto: "Visitas",
     permission: "visitas.pedir",
     children: [
       { href: "/backoffice/visitas", label: "Tarjetas de visita" },
@@ -48,8 +55,8 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/backoffice/caja", label: "Movimientos" },
       { href: "/backoffice/caja/ventas", label: "Ventas" },
       { href: "/backoffice/caja/tasaciones", label: "Tasaciones" },
-      { href: "/backoffice/caja/comisiones", label: "Comisión alquileres" },
-      { href: "/backoffice/caja/administracion", label: "Administración" },
+      { href: "/backoffice/caja/comisiones", label: "Comisión de alquileres" },
+      { href: "/backoffice/caja/administracion", label: "Comisión de administración" },
       { href: "/backoffice/caja/egresos", label: "Egresos", permission: "caja.egresos.ver" },
       { href: "/backoffice/caja/consolidado", label: "Consolidado", permission: "caja.consolidado.ver" },
       { href: "/backoffice/caja/proyeccion", label: "Proyección", permission: "caja.proyeccion.ver" },

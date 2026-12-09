@@ -1,4 +1,5 @@
 import { requirePermission } from "@/lib/auth";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { PROPERTY_TYPES } from "@/lib/property-types";
 import { createPedido } from "../actions";
@@ -7,6 +8,12 @@ export default async function NuevoPedidoPage() {
   await requirePermission("pedidos.crear");
   return (
     <div className="max-w-5xl w-full mx-auto">
+      <RutaNavegacion
+        migas={[
+          { label: "Pedidos", href: "/backoffice/pedidos" },
+          { label: "Nuevo pedido" },
+        ]}
+      />
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Nuevo Pedido de Demanda</h1>
         <p className="text-xs text-muted mt-1">Registra un pedido o búsqueda específica de un cliente que busca propiedad.</p>

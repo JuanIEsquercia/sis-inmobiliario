@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
+import { destinoVolver } from "@/lib/navegacion";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getBudgetById, creatorLabel, budgetTotalsByCurrency, itemsByRecipient } from "@/lib/presupuestos";
@@ -10,11 +13,13 @@ const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigit
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
-export default async function PresupuestoDetailPage({ params }: PageProps) {
+export default async function PresupuestoDetailPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("presupuestos.ver");
   const { id } = await params;
+  const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) notFound();
 
@@ -26,9 +31,14 @@ export default async function PresupuestoDetailPage({ params }: PageProps) {
 
   return (
     <div className="max-w-5xl">
-      <Link href="/backoffice/presupuestos" className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
-        ← Volver a presupuestos
-      </Link>
+      <SeccionTabs ruta={`/backoffice/presupuestos/${budget.id}`} desde={desde} />
+      <RutaNavegacion
+        migas={[
+          { label: "Presupuestador", href: "/backoffice/presupuestos" },
+          { label: `Presupuesto N° ${budget.id}` },
+        ]}
+        volver={destinoVolver(desde, { href: "/backoffice/presupuestos", label: "Presupuestos" })}
+      />
 
       <div className="mb-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-border/50 pb-5">
         <div>

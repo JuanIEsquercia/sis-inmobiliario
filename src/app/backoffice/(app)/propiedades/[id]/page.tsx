@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { destinoVolver } from "@/lib/navegacion";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getAgents } from "@/lib/caja";
@@ -22,6 +24,7 @@ import { actualizarDatosInternos, actualizarPublicacion, convertirAPropia } from
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
 const boton = "rounded-lg bg-accent px-4 py-2 text-xs font-bold text-accent-foreground hover:bg-accent-strong cursor-pointer";
@@ -37,9 +40,10 @@ function Dato({ label, value }: { label: string; value: React.ReactNode }) {
   );
 }
 
-export default async function PropiedadPage({ params }: PageProps) {
+export default async function PropiedadPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("propiedades.ver");
   const { id } = await params;
+  const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isInteger(numericId)) notFound();
 
@@ -69,9 +73,13 @@ export default async function PropiedadPage({ params }: PageProps) {
 
   return (
     <div className="max-w-6xl w-full mx-auto">
-      <Link href="/backoffice/propiedades" className="mb-2 inline-block text-xs text-accent hover:underline">
-        ← Propiedades
-      </Link>
+      <RutaNavegacion
+        migas={[
+          { label: "Propiedades", href: "/backoffice/propiedades" },
+          { label: `Código ${p.code ?? "—"}` },
+        ]}
+        volver={destinoVolver(desde, { href: "/backoffice/propiedades", label: "Propiedades" })}
+      />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

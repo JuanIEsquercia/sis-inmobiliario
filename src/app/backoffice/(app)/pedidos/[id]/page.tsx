@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getPedidoById, tomadoLabel, creadoPorLabel } from "@/lib/pedidos";
 import { PedidoEstadoBadge } from "@/components/backoffice/PedidoEstadoBadge";
@@ -34,6 +35,12 @@ export default async function PedidoDetailPage({ params }: PageProps) {
 
   return (
     <div className="max-w-5xl w-full mx-auto">
+      <RutaNavegacion
+        migas={[
+          { label: "Pedidos", href: "/backoffice/pedidos" },
+          { label: pedido.clienteNombre },
+        ]}
+      />
       <div className="mb-6 flex items-start justify-between">
         <div>
           <h1 className="text-xl font-semibold text-foreground">{pedido.clienteNombre}</h1>

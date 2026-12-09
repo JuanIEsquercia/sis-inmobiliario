@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getBudgets, creatorLabel, budgetTotalsByCurrency, formatBudgetTotals, itemsByRecipient } from "@/lib/presupuestos";
-import { PresupuestosTabs } from "@/components/backoffice/PresupuestosTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
@@ -23,13 +23,12 @@ export default async function PresupuestosPage({ searchParams }: PageProps) {
   const profile = await requirePermission("presupuestos.ver");
   const { q } = await searchParams;
   const budgets = await getBudgets(q);
-  const canManageConceptos = profile.permissions.includes("presupuestos.conceptos.gestionar");
   const canManage = profile.permissions.includes("presupuestos.crear");
 
   return (
     <div className="space-y-6">
       <div>
-        <PresupuestosTabs active="presupuestos" showConceptos={canManageConceptos} />
+        <SeccionTabs ruta="/backoffice/presupuestos" />
         <div className="flex flex-wrap items-center justify-between gap-3">
           <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Presupuestos</h1>
           {profile.permissions.includes("presupuestos.crear") && (

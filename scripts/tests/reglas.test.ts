@@ -11,6 +11,7 @@ import { publicAddress } from "../../src/lib/format";
 import * as E from "../../src/lib/eventos";
 import * as M from "../../src/lib/metricas-periodo";
 import * as I from "../../src/lib/indices";
+import * as N from "../../src/lib/navegacion";
 
 let n = 0;
 const t = (nombre: string, fn: () => void) => { fn(); n++; console.log("OK ", nombre); };
@@ -318,5 +319,78 @@ t("redondeo a pesos: mitad para arriba, sin errores de coma flotante", () => {
   assert.equal(I.calcularAjuste("100000", "1", "1.000005").montoNuevo, "100001"); // 100000,5 → 100001
   assert.equal(I.calcularAjuste("100000", "1", "1.0000049").montoNuevo, "100000");
   assert.equal(I.calcularAjuste("636240.00", "35.74", "37.90").coeficiente, "1.0604364857");
+});
+
+// Navegación: "Volver" a la pantalla de origen.
+t("desde: solo rutas internas del backoffice", () => {
+  assert.equal(N.desdeSeguro("/backoffice/administraciones/morosidad"), "/backoffice/administraciones/morosidad");
+  assert.equal(N.desdeSeguro("/backoffice#pendientes-cobro"), "/backoffice#pendientes-cobro");
+  assert.equal(N.desdeSeguro(["/backoffice", "/otro"]), "/backoffice");
+  assert.equal(N.desdeSeguro("https://malo.com"), null);
+  assert.equal(N.desdeSeguro("//malo.com/backoffice"), null);
+  assert.equal(N.desdeSeguro("/backoffice//malo.com"), null);
+  assert.equal(N.desdeSeguro("/backofficex"), null);
+  assert.equal(N.desdeSeguro("javascript:alert(1)"), null);
+  assert.equal(N.desdeSeguro(undefined), null);
+});
+t("conDesde: agrega el parámetro respetando query y ancla", () => {
+  assert.equal(N.conDesde("/backoffice/administraciones/5", null), "/backoffice/administraciones/5");
+  assert.equal(
+    N.conDesde("/backoffice/administraciones/5", "/backoffice/administraciones/liquidaciones?mes=11&anio=2026"),
+    "/backoffice/administraciones/5?desde=%2Fbackoffice%2Fadministraciones%2Fliquidaciones%3Fmes%3D11%26anio%3D2026"
+  );
+  assert.equal(N.conDesde("/backoffice/x?a=1#sec", "/backoffice"), "/backoffice/x?a=1&desde=%2Fbackoffice#sec");
+});
+t("ida y vuelta: el desde anidado sobrevive", () => {
+  const contrato = N.conDesde("/backoffice/administraciones/5", "/backoffice/administraciones/morosidad");
+  const liq = N.conDesde("/backoffice/administraciones/5/liquidaciones/9", contrato);
+  const desde = new URL(liq, "http://x").searchParams.get("desde");
+  assert.equal(desde, contrato);
+  assert.deepEqual(N.destinoVolver(desde, { href: "/", label: "x" }), { href: contrato, label: "Contrato N° 5" });
+});
+t("etiquetas de origen", () => {
+  assert.equal(N.etiquetaDeRuta("/backoffice/administraciones/liquidaciones?mes=11&anio=2026&q=juan"), "Liquidaciones nov 2026");
+  assert.equal(N.etiquetaDeRuta("/backoffice/administraciones/liquidaciones"), "Liquidaciones");
+  assert.equal(N.etiquetaDeRuta("/backoffice/administraciones?q=juan"), "Contratos (búsqueda)");
+  assert.equal(N.etiquetaDeRuta("/backoffice/administraciones/actualizaciones#contratos-por-vencer"), "Actualizaciones");
+  assert.equal(N.etiquetaDeRuta("/backoffice#pendientes-cobro"), "Panel");
+  assert.equal(N.etiquetaDeRuta("/backoffice/clientes/12"), "Ficha del cliente");
+  assert.equal(N.etiquetaDeRuta("/backoffice/caja"), "Movimientos");
+  assert.equal(N.etiquetaDeRuta("/backoffice/caja/administracion"), "Comisión de administración");
+  assert.equal(N.etiquetaDeRuta("/backoffice/caja/ventas/7"), "Venta");
+  assert.equal(N.etiquetaDeRuta("/backoffice/administraciones"), "Contratos");
+  assert.equal(N.etiquetaDeRuta("/backoffice/otra-cosa"), "Pantalla anterior");
+});
+t("destinoVolver: sin desde válido va al nivel de arriba", () => {
+  const arriba = { href: "/backoffice/administraciones/5", label: "Contrato N° 5" };
+  assert.deepEqual(N.destinoVolver(undefined, arriba), arriba);
+  assert.deepEqual(N.destinoVolver("https://malo.com", arriba), arriba);
+});
+t("rutaConParams omite vacíos", () => {
+  assert.equal(N.rutaConParams("/backoffice/administraciones", { q: undefined }), "/backoffice/administraciones");
+  assert.equal(N.rutaConParams("/backoffice/administraciones", { q: "a b" }), "/backoffice/administraciones?q=a+b");
+});
+t("sección de una ruta: el Panel solo en su raíz", () => {
+  assert.equal(N.seccionDeRuta("/backoffice")?.href, "/backoffice");
+  assert.equal(N.seccionDeRuta("/backoffice/administraciones/5/liquidaciones/9")?.href, "/backoffice/administraciones");
+  assert.equal(N.seccionDeRuta("/backoffice/caja/ventas/nueva")?.href, "/backoffice/caja");
+  assert.equal(N.seccionDeRuta("/backoffice/inexistente"), null);
+});
+t("pestaña activa: la de prefijo más largo", () => {
+  const hijos = [{ href: "/backoffice/caja", label: "" }, { href: "/backoffice/caja/ventas", label: "" }];
+  assert.equal(N.hijoActivo("/backoffice/caja/ventas/3", hijos), "/backoffice/caja/ventas");
+  assert.equal(N.hijoActivo("/backoffice/caja", hijos), "/backoffice/caja");
+  assert.equal(N.hijoActivo("/backoffice/cajas", hijos), null);
+});
+t("resaltar: la pestaña de origen dentro de la misma sección", () => {
+  const liq = "/backoffice/administraciones/5/liquidaciones/9";
+  assert.equal(N.rutaParaResaltar(liq, "/backoffice/administraciones/morosidad"), "/backoffice/administraciones/morosidad");
+  // Cadena: liquidación ← contrato ← Liquidaciones de un mes.
+  const contrato = N.conDesde("/backoffice/administraciones/5", "/backoffice/administraciones/liquidaciones?mes=11&anio=2026");
+  assert.equal(N.rutaParaResaltar(liq, contrato), "/backoffice/administraciones/liquidaciones");
+  // Origen de otra sección (Panel, ficha de cliente) o sin origen: la ruta propia.
+  assert.equal(N.rutaParaResaltar(liq, "/backoffice#pendientes-cobro"), liq);
+  assert.equal(N.rutaParaResaltar("/backoffice/administraciones/5", "/backoffice/clientes/3"), "/backoffice/administraciones/5");
+  assert.equal(N.rutaParaResaltar(liq, null), liq);
 });
 console.log(`\n${n} pruebas OK`);

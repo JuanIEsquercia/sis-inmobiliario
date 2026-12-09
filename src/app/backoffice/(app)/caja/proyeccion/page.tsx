@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getProjection, getProjectionSettings } from "@/lib/caja";
-import { CajaTabs } from "@/components/backoffice/CajaTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { guardarProjectionSettings } from "../actions";
 
@@ -29,7 +29,7 @@ export default async function ProyeccionPage() {
 
   return (
     <div className="space-y-6">
-      <CajaTabs active="proyeccion" />
+      <SeccionTabs ruta="/backoffice/caja/proyeccion" />
 
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Proyección Financiera</h1>

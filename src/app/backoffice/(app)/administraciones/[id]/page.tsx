@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { getContractById, getContractGroups, getIndexTypes, mesActualArgentina, paymentTotal } from "@/lib/alquileres";
@@ -33,6 +34,8 @@ import { EditableRenovacionCard } from "@/components/backoffice/EditableRenovaci
 import { EditableActualizacionCard } from "@/components/backoffice/EditableActualizacionCard";
 import { CorregirAlquilerInicial } from "@/components/backoffice/CorregirAlquilerInicial";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { conDesde, desdeSeguro, destinoVolver } from "@/lib/navegacion";
 
 const statusLabels: Record<string, string> = {
   BORRADOR: "Borrador",
@@ -69,12 +72,14 @@ const fmtDateUTC = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeZ
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
-export default async function ContractDetailPage({ params }: PageProps) {
+export default async function ContractDetailPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("administraciones.ver");
   const scope = await getContractGroupScope(profile);
   const { id } = await params;
+  const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) notFound();
 
@@ -182,8 +187,23 @@ export default async function ContractDetailPage({ params }: PageProps) {
       (p.status === "PAGADO" && !p.saldadaPreSistema)
   );
 
+  // Esta ficha, con el origen por el que se llegó: es el `desde` de las
+  // liquidaciones que se abren acá, así su "Volver" trae de vuelta al
+  // contrato y el del contrato sigue llevando a donde estabas antes.
+  const origen = desdeSeguro(desde);
+  const estaFicha = conDesde(`/backoffice/administraciones/${contract.id}`, origen);
+  const volver = destinoVolver(origen, { href: "/backoffice/administraciones", label: "Contratos" });
+
   return (
     <div className="max-w-6xl w-full mx-auto">
+      <SeccionTabs ruta={`/backoffice/administraciones/${contract.id}`} desde={desde} />
+      <RutaNavegacion
+        migas={[
+          { label: "Administraciones", href: "/backoffice/administraciones" },
+          { label: `Contrato N° ${contract.id}` },
+        ]}
+        volver={volver}
+      />
       {/* Cabecera Principal */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-border/50 pb-5">
         <div>
@@ -216,14 +236,14 @@ export default async function ContractDetailPage({ params }: PageProps) {
             </details>
           )}
           <p className="text-xs text-muted mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link href={`/backoffice/historial/${contract.unit.id}`} className="hover:underline font-semibold text-accent">
+            <Link href={conDesde(`/backoffice/historial/${contract.unit.id}`, estaFicha)} className="hover:underline font-semibold text-accent">
               Código {contract.unit.propertyCode}
             </Link>{" "}
             · <span>Contrato N° {contract.id}</span> ·{" "}
             <span>
               Inquilino:{" "}
               {contract.tenant ? (
-                <Link href={`/backoffice/clientes/${contract.tenant.id}`} className="hover:underline font-semibold text-foreground">
+                <Link href={conDesde(`/backoffice/clientes/${contract.tenant.id}`, estaFicha)} className="hover:underline font-semibold text-foreground">
                   {contract.tenant.firstName} {contract.tenant.lastName}
                 </Link>
               ) : (
@@ -234,7 +254,7 @@ export default async function ContractDetailPage({ params }: PageProps) {
             <span>
               Propietario:{" "}
               {contract.owner ? (
-                <Link href={`/backoffice/clientes/${contract.owner.id}`} className="hover:underline font-semibold text-foreground">
+                <Link href={conDesde(`/backoffice/clientes/${contract.owner.id}`, estaFicha)} className="hover:underline font-semibold text-foreground">
                   {contract.owner.firstName} {contract.owner.lastName}
                 </Link>
               ) : (
@@ -453,7 +473,7 @@ export default async function ContractDetailPage({ params }: PageProps) {
                     {contract.payments.map((p) => (
                       <Link
                         key={p.id}
-                        href={`/backoffice/administraciones/${contract.id}/liquidaciones/${p.id}`}
+                        href={conDesde(`/backoffice/administraciones/${contract.id}/liquidaciones/${p.id}`, estaFicha)}
                         className="flex flex-col gap-2 rounded-xl border border-border/60 bg-surface p-3.5 shadow-xs hover:border-accent/40 transition-colors"
                       >
                         <div className="flex items-center justify-between gap-2">
@@ -489,7 +509,7 @@ export default async function ContractDetailPage({ params }: PageProps) {
                         <tr key={p.id}>
                           <td>
                             <Link
-                              href={`/backoffice/administraciones/${contract.id}/liquidaciones/${p.id}`}
+                              href={conDesde(`/backoffice/administraciones/${contract.id}/liquidaciones/${p.id}`, estaFicha)}
                               className="font-semibold text-accent hover:underline"
                             >
                               {monthNames[p.periodMonth - 1]} {p.periodYear}
@@ -534,7 +554,7 @@ export default async function ContractDetailPage({ params }: PageProps) {
                 {profile.permissions.includes("caja.ver") && (
                   <>
                     {" · "}
-                    <Link href={`/backoffice/caja/comisiones/${contract.rentalCommission.id}`} className="text-accent hover:underline">
+                    <Link href={conDesde(`/backoffice/caja/comisiones/${contract.rentalCommission.id}`, estaFicha)} className="text-accent hover:underline">
                       Ver cobro
                     </Link>
                   </>
@@ -683,7 +703,7 @@ export default async function ContractDetailPage({ params }: PageProps) {
               <ul className="flex flex-col gap-2.5 text-xs">
                 {contract.guarantors.map((g) => (
                   <li key={g.id} className="text-foreground border-b border-border/30 pb-2 last:border-0 last:pb-0">
-                    <Link href={`/backoffice/clientes/${g.client.id}`} className="font-semibold text-accent hover:underline block mb-0.5">
+                    <Link href={conDesde(`/backoffice/clientes/${g.client.id}`, estaFicha)} className="font-semibold text-accent hover:underline block mb-0.5">
                       {g.client.firstName} {g.client.lastName}
                     </Link>
                     <span className="text-muted block">

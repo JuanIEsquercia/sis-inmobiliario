@@ -3,7 +3,7 @@ import { ActionForm } from "@/components/backoffice/ActionForm";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
-import { UsuariosTabs } from "@/components/backoffice/UsuariosTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { toggleUserActive } from "./actions";
@@ -19,10 +19,7 @@ export default async function UsuariosPage() {
 
   return (
     <div className="space-y-6">
-      <UsuariosTabs
-        active="usuarios"
-        showGrupos={profile.permissions.includes("administraciones.grupos.gestionar")}
-      />
+      <SeccionTabs ruta="/backoffice/usuarios" />
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

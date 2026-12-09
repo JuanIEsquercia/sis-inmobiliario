@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
 import { requirePermission } from "@/lib/auth";
 import { getVinculacionesHistorial, type EstadoVinculo } from "@/lib/propiedades";
 import type { Coincidencia } from "@/lib/vinculacion";
@@ -34,7 +35,12 @@ export default async function VincularHistorialPage() {
 
   return (
     <div className="max-w-6xl">
-      <Link href="/backoffice/historial" className="mb-2 inline-block text-xs text-accent hover:underline">← Historial</Link>
+      <RutaNavegacion
+        migas={[
+          { label: "Historial", href: "/backoffice/historial" },
+          { label: "Vincular con las fichas" },
+        ]}
+      />
       <h1 className="mb-1 text-xl font-semibold text-foreground">Vincular el Historial con las fichas</h1>
       <p className="mb-4 text-sm text-muted">
         Cada propiedad del Historial se une a su ficha por código (&quot;GARC1-359&quot; es la 359). Al vincular, el código del
