@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
+import { conDesde, destinoVolver } from "@/lib/navegacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { requirePermission, cajaOwnerId } from "@/lib/auth";
@@ -12,13 +15,15 @@ const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigit
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
-export default async function TasacionDetailPage({ params }: PageProps) {
+export default async function TasacionDetailPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("caja.ver");
   const canUpload = profile.permissions.includes("caja.tasaciones.crear");
   const canConfirmar = profile.permissions.includes("caja.tasaciones.confirmar");
   const { id } = await params;
+  const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) notFound();
 
@@ -36,15 +41,21 @@ export default async function TasacionDetailPage({ params }: PageProps) {
 
   return (
     <div className="max-w-5xl w-full mx-auto">
-      <Link href="/backoffice/caja/tasaciones" className="mb-4 inline-block text-xs font-semibold text-accent hover:underline">
-        ← Volver a Tasaciones
-      </Link>
+      <SeccionTabs ruta={`/backoffice/caja/tasaciones/${appraisal.id}`} desde={desde} />
+      <RutaNavegacion
+        migas={[
+          { label: "Caja", href: "/backoffice/caja" },
+          { label: "Tasaciones", href: "/backoffice/caja/tasaciones" },
+          { label: `Tasación ${appraisal.unit.propertyCode}` },
+        ]}
+        volver={destinoVolver(desde, { href: "/backoffice/caja/tasaciones", label: "Tasaciones" })}
+      />
 
       <h1 className="mb-1 text-xl font-semibold text-foreground">
         {appraisal.unit.propertyCode} — {appraisal.unit.address}
       </h1>
       <p className="mb-6 text-sm text-muted">
-        <Link href={`/backoffice/historial/${appraisal.unitId}`} className="hover:underline">
+        <Link href={conDesde(`/backoffice/historial/${appraisal.unitId}`, `/backoffice/caja/tasaciones/${appraisal.id}`)} className="hover:underline">
           Ver historial de la propiedad
         </Link>
       </p>

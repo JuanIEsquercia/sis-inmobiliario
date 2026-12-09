@@ -1,4 +1,5 @@
 import { notFound } from "next/navigation";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import Link from "next/link";
 import { getPaymentById, paymentBreakdown, ownerSettlement, clientLabel } from "@/lib/alquileres";
@@ -65,6 +66,7 @@ export default async function LiquidacionDetailPage({ params, searchParams }: Pa
       {/* Cabecera Superior Ampliada */}
       {/* "Volver" a donde estabas (Liquidaciones de un mes, Morosidad, el
           panel...), no siempre al contrato: ver lib/navegacion.ts. */}
+      <SeccionTabs ruta={`/backoffice/administraciones/${id}/liquidaciones/${paymentId}`} desde={desde} />
       <RutaNavegacion
         migas={[
           { label: "Administraciones", href: "/backoffice/administraciones" },

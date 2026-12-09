@@ -1,4 +1,5 @@
 import { requirePermission } from "@/lib/auth";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { getLlavesDelDia } from "@/lib/visitas";
 import { VisitasTabla } from "@/components/backoffice/VisitasTabla";
 
@@ -13,6 +14,7 @@ export default async function LlavesDelDiaPage() {
   return (
     <div className="flex flex-col gap-8">
       <div>
+        <SeccionTabs ruta="/backoffice/visitas/llaves" />
         <h1 className="mb-1 text-xl font-semibold text-foreground">Llaves del día</h1>
         <p className="text-sm text-muted">Llaves de la inmobiliaria: las que hay que entregar, las que están afuera y las que volvieron.</p>
       </div>

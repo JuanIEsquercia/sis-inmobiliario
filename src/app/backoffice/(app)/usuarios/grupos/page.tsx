@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getContractGroups } from "@/lib/alquileres";
 import { getAgents } from "@/lib/caja";
-import { UsuariosTabs } from "@/components/backoffice/UsuariosTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { FormWithFeedback } from "@/components/backoffice/FormWithFeedback";
 import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton";
 import {
@@ -18,7 +18,7 @@ export default async function GruposPage() {
 
   return (
     <div>
-      <UsuariosTabs active="grupos" showGrupos />
+      <SeccionTabs ruta="/backoffice/usuarios/grupos" />
       <h1 className="mb-1 text-xl font-semibold text-foreground">Grupos de contratos</h1>
       <p className="mb-6 text-sm text-muted">
         Carteras operativas — quién ve y gestiona qué. Un contrato sin grupo asignado solo lo ve alguien con el

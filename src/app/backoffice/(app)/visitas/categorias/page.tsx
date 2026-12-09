@@ -1,4 +1,5 @@
 import { requirePermission } from "@/lib/auth";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { getCategoriasResultado } from "@/lib/visitas";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { SubmitButton } from "@/components/backoffice/SubmitButton";
@@ -15,6 +16,7 @@ export default async function CategoriasPage() {
 
   return (
     <div className="max-w-3xl">
+      <SeccionTabs ruta="/backoffice/visitas/categorias" />
       <h1 className="mb-1 text-xl font-semibold text-foreground">Categorías de resultado</h1>
       <p className="mb-6 text-sm text-muted">
         Lo que elige el vendedor al marcar una visita como hecha. El orden es el de la lista que ve el vendedor.

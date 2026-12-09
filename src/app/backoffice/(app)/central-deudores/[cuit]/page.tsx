@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
@@ -31,9 +32,12 @@ export default async function HistorialCreditCheckPage({ params }: PageProps) {
 
   return (
     <div>
-      <Link href="/backoffice/central-deudores" className="mb-4 inline-block text-sm text-muted hover:underline">
-        ← Volver a Central de Deudores
-      </Link>
+      <RutaNavegacion
+        migas={[
+          { label: "Central de Deudores", href: "/backoffice/central-deudores" },
+          { label: denominacion ?? cuit },
+        ]}
+      />
 
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>

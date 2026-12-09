@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission, cajaOwnerId } from "@/lib/auth";
 import { getSales, agentLabel } from "@/lib/caja";
-import { CajaTabs } from "@/components/backoffice/CajaTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 
@@ -19,7 +19,7 @@ export default async function VentasPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-6">
-      <CajaTabs active="ventas" />
+      <SeccionTabs ruta="/backoffice/caja/ventas" />
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>

@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useState } from "react";
-import { Sidebar } from "./Sidebar";
+import { Sidebar, NAV_ICONS } from "./Sidebar";
+import { NAV_SECTIONS } from "@/lib/nav-links";
+import { seccionDeRuta } from "@/lib/navegacion";
 import { LogoutButton } from "./LogoutButton";
 import { ThemeToggle } from "@/components/ThemeToggle";
 import { GlobalSearch } from "./GlobalSearch";
@@ -25,60 +27,28 @@ interface BackofficeShellProps {
   children: React.ReactNode;
 }
 
-const MOBILE_SHORTCUTS = [
-  {
-    href: "/backoffice",
-    label: "Inicio",
-    permission: null as string | null,
-    icon: (cls: string) => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className={cls}>
-        <rect x="3" y="3" width="7" height="9" rx="1.5" />
-        <rect x="14" y="3" width="7" height="5" rx="1.5" />
-        <rect x="14" y="12" width="7" height="9" rx="1.5" />
-        <rect x="3" y="16" width="7" height="5" rx="1.5" />
-      </svg>
-    ),
-  },
-  {
-    href: "/backoffice/administraciones",
-    label: "Alquileres",
-    permission: "administraciones.ver",
-    icon: (cls: string) => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className={cls}>
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19 21V5a2 2 0 0 0-2-2H7a2 2 0 0 0-2 2v16m14 0h2M5 21H3m4 0h10M9 7h1m-1 4h1m4-4h1m-1 4h1M9 15h1m4 0h1" />
-      </svg>
-    ),
-  },
-  {
-    href: "/backoffice/visitas",
-    label: "Visitas",
-    permission: "visitas.ver",
-    icon: (cls: string) => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className={cls}>
-        <circle cx="8" cy="15" r="4" />
-        <path strokeLinecap="round" strokeLinejoin="round" d="m10.8 12.2 8.7-8.7M16 6l2.5 2.5M18.5 3.5 21 6" />
-      </svg>
-    ),
-  },
-  {
-    href: "/backoffice/caja",
-    label: "Caja",
-    permission: "caja.ver",
-    icon: (cls: string) => (
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.1" className={cls}>
-        <rect x="2" y="6" width="20" height="12" rx="2" />
-        <circle cx="12" cy="12" r="2.5" />
-      </svg>
-    ),
-  },
-] as const;
+// Accesos de la barra del celular. Nombre, permiso e ícono salen del
+// menú (nav-links y NAV_ICONS), así no se desfasan: antes esta barra
+// tenía su propia lista, decía "Alquileres" e "Inicio", y pedía un
+// permiso de Visitas que no existe, así que ese acceso no aparecía.
+const ACCESOS_CELULAR = [
+  "/backoffice",
+  "/backoffice/administraciones",
+  "/backoffice/visitas",
+  "/backoffice/caja",
+].flatMap((href) => {
+  const seccion = NAV_SECTIONS.find((s) => s.href === href);
+  return seccion
+    ? [{ href, label: seccion.labelCorto ?? seccion.label, permission: seccion.permission, icon: NAV_ICONS[href] }]
+    : [];
+});
 
 export function BackofficeShell({ profile, alertsSlot, children }: BackofficeShellProps) {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const pathname = usePathname();
   const userInitials = profile.username.slice(0, 2).toUpperCase();
 
-  const bottomLinks = MOBILE_SHORTCUTS.filter(
+  const bottomLinks = ACCESOS_CELULAR.filter(
     (item) => !item.permission || profile.permissions.includes(item.permission)
   ).slice(0, 4);
 
@@ -178,10 +148,7 @@ export function BackofficeShell({ profile, alertsSlot, children }: BackofficeShe
         >
           <div className="mx-auto flex max-w-xl items-center justify-around px-1 pt-1.5 pb-1">
             {bottomLinks.map((item) => {
-              const active =
-                item.href === "/backoffice"
-                  ? pathname === "/backoffice"
-                  : pathname.startsWith(item.href);
+              const active = seccionDeRuta(pathname)?.href === item.href;
               return (
                 <Link
                   key={item.href}
@@ -195,7 +162,7 @@ export function BackofficeShell({ profile, alertsSlot, children }: BackofficeShe
                       active ? "bg-accent-soft text-accent" : ""
                     }`}
                   >
-                    {item.icon("h-4 w-4")}
+                    {item.icon?.("h-4 w-4")}
                   </span>
                   <span className="truncate">{item.label}</span>
                 </Link>

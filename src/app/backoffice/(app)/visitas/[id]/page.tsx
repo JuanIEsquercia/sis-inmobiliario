@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
+import { destinoVolver } from "@/lib/navegacion";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getCategoriasResultado, getVisitaById, interesadoLabel, puedeGestionarLlaves } from "@/lib/visitas";
@@ -21,6 +24,7 @@ import { avanzarVisita } from "../actions";
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
 const boton = "rounded-lg bg-accent px-4 py-2 text-xs font-bold text-accent-foreground hover:bg-accent-strong cursor-pointer";
@@ -45,9 +49,10 @@ function FormAccion({
   );
 }
 
-export default async function VisitaPage({ params }: PageProps) {
+export default async function VisitaPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("visitas.pedir");
   const { id } = await params;
+  const { desde } = await searchParams;
   const visitId = Number(id);
   if (!Number.isInteger(visitId)) notFound();
 
@@ -85,9 +90,14 @@ export default async function VisitaPage({ params }: PageProps) {
 
   return (
     <div className="max-w-4xl w-full mx-auto">
-      <Link href="/backoffice/visitas" className="mb-2 inline-block text-xs text-accent hover:underline">
-        ← Tarjetas de visita
-      </Link>
+      <SeccionTabs ruta={`/backoffice/visitas/${v.id}`} desde={desde} />
+      <RutaNavegacion
+        migas={[
+          { label: "Visitas y llaves", href: "/backoffice/visitas" },
+          { label: `Visita #${v.id}` },
+        ]}
+        volver={destinoVolver(desde, { href: "/backoffice/visitas", label: "Tarjetas de visita" })}
+      />
 
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>

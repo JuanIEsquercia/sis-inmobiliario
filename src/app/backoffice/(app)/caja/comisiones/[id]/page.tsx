@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
+import { conDesde, destinoVolver } from "@/lib/navegacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { requirePermission, cajaOwnerId } from "@/lib/auth";
@@ -27,12 +30,14 @@ const methodLabels: Record<string, string> = {
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
-export default async function ComisionAlquilerDetailPage({ params }: PageProps) {
+export default async function ComisionAlquilerDetailPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("caja.ver");
   const canConfirmar = profile.permissions.includes("caja.comisiones.confirmar");
   const { id } = await params;
+  const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) notFound();
 
@@ -53,15 +58,21 @@ export default async function ComisionAlquilerDetailPage({ params }: PageProps) 
 
   return (
     <div className="max-w-6xl w-full mx-auto">
-      <Link href="/backoffice/caja/comisiones" className="mb-4 inline-block text-xs font-semibold text-accent hover:underline">
-        ← Volver a Comisión Alquileres
-      </Link>
+      <SeccionTabs ruta={`/backoffice/caja/comisiones/${commission.id}`} desde={desde} />
+      <RutaNavegacion
+        migas={[
+          { label: "Caja", href: "/backoffice/caja" },
+          { label: "Comisión de alquileres", href: "/backoffice/caja/comisiones" },
+          { label: `Comisión N° ${commission.id}` },
+        ]}
+        volver={destinoVolver(desde, { href: "/backoffice/caja/comisiones", label: "Comisión de alquileres" })}
+      />
 
       <h1 className="mb-1 text-xl font-semibold text-foreground">
         {commission.contract.unit.address} — {clientLabel(commission.contract.tenant)}
       </h1>
       <p className="mb-6 text-sm text-muted">
-        <Link href={`/backoffice/administraciones/${commission.contractId}`} className="hover:underline">
+        <Link href={conDesde(`/backoffice/administraciones/${commission.contractId}`, `/backoffice/caja/comisiones/${commission.id}`)} className="hover:underline">
           Ver contrato
         </Link>
       </p>

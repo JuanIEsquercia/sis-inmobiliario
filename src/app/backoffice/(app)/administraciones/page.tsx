@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getContracts, getContractGroups, clientLabel } from "@/lib/alquileres";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
-import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { SelectAllCheckbox } from "@/components/backoffice/SelectAllCheckbox";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
@@ -45,7 +45,7 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
 
   return (
     <div className="space-y-6">
-      <AdministracionesTabs active="contratos" />
+      <SeccionTabs ruta="/backoffice/administraciones" />
 
       {/* Header & Botón Crear */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">

@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
@@ -27,9 +28,14 @@ export default async function EditarPresupuestoPage({ params }: PageProps) {
 
   return (
     <div className="max-w-6xl">
-      <Link href={`/backoffice/presupuestos/${budget.id}`} className="mb-4 inline-flex items-center gap-1.5 text-sm font-semibold text-accent hover:underline">
-        ← Volver al presupuesto
-      </Link>
+      <SeccionTabs ruta={`/backoffice/presupuestos/${budget.id}/editar`} />
+      <RutaNavegacion
+        migas={[
+          { label: "Presupuestador", href: "/backoffice/presupuestos" },
+          { label: `Presupuesto N° ${budget.id}`, href: `/backoffice/presupuestos/${budget.id}` },
+          { label: "Editar" },
+        ]}
+      />
       <h1 className="mb-6 text-2xl font-bold text-foreground">
         Editar presupuesto de {isVenta ? "Venta" : "Alquiler"}
       </h1>

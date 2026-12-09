@@ -18,6 +18,8 @@
 // Todo acá es puro (sin base ni React) para poder probarlo en
 // scripts/tests/reglas.test.ts.
 
+import { NAV_SECTIONS, type NavChild, type NavSection } from "./nav-links";
+
 export const PARAM_DESDE = "desde";
 
 /** Destino de un "Volver": a dónde lleva y cómo se llama. */
@@ -67,32 +69,96 @@ export function soloPath(href: string): string {
   return href.split(/[?#]/)[0];
 }
 
+// Fichas (pantallas de un registro) que no están en el menú: cómo se
+// llaman cuando son el origen de un "Volver".
+const FICHAS: [RegExp, (m: RegExpMatchArray) => string][] = [
+  [/^\/backoffice\/administraciones\/\d+\/liquidaciones\/\d+$/, () => "Liquidación"],
+  [/^\/backoffice\/administraciones\/(\d+)$/, (m) => `Contrato N° ${m[1]}`],
+  [/^\/backoffice\/clientes\/\d+$/, () => "Ficha del cliente"],
+  [/^\/backoffice\/historial\/\d+$/, () => "Historial de la propiedad"],
+  [/^\/backoffice\/propiedades\/\d+$/, () => "Ficha de la propiedad"],
+  [/^\/backoffice\/pedidos\/\d+$/, () => "Pedido"],
+  [/^\/backoffice\/visitas\/\d+$/, () => "Visita"],
+  [/^\/backoffice\/caja\/ventas\/\d+$/, () => "Venta"],
+  [/^\/backoffice\/caja\/tasaciones\/\d+$/, () => "Tasación"],
+  [/^\/backoffice\/caja\/comisiones\/\d+$/, () => "Comisión"],
+  [/^\/backoffice\/presupuestos\/\d+$/, () => "Presupuesto"],
+  [/^\/backoffice\/agentes\/\d+$/, () => "Saldo del agente"],
+  [/^\/backoffice\/usuarios\/\d+$/, () => "Usuario"],
+];
+
+/** Pantalla del menú (sección o subsección) con ese path exacto, si la hay. */
+function pantallaDelMenu(path: string): NavSection | NavChild | null {
+  for (const s of NAV_SECTIONS) {
+    const hijo = s.children?.find((c) => c.href === path);
+    if (hijo) return hijo;
+    if (s.href === path) return s;
+  }
+  return null;
+}
+
 /** Cómo se llama la pantalla de una ruta, para el texto del "Volver". */
 export function etiquetaDeRuta(ruta: string): string {
   const url = new URL(ruta, "http://x");
-  const path = url.pathname.replace(/\/$/, "");
+  const path = url.pathname.replace(/(.)\/$/, "$1");
   const p = url.searchParams;
 
-  if (path === "/backoffice") return "Panel";
-  if (path === "/backoffice/administraciones") return p.get("q") ? "Contratos (búsqueda)" : "Contratos";
+  // Las que muestran el filtro en el nombre, así se sabe a qué mes vuelve.
+  if (path === "/backoffice/administraciones" && p.get("q")) return "Contratos (búsqueda)";
   if (path === "/backoffice/administraciones/liquidaciones") {
     const mes = Number(p.get("mes"));
     const anio = Number(p.get("anio"));
-    return mes >= 1 && mes <= 12 && anio ? `Liquidaciones ${MESES_CORTOS[mes - 1]} ${anio}` : "Liquidaciones";
+    if (mes >= 1 && mes <= 12 && anio) return `Liquidaciones ${MESES_CORTOS[mes - 1]} ${anio}`;
   }
-  if (path === "/backoffice/administraciones/actualizaciones") return "Actualizaciones";
-  if (path === "/backoffice/administraciones/morosidad") return "Morosidad";
 
-  let m = path.match(/^\/backoffice\/administraciones\/(\d+)\/liquidaciones\/\d+$/);
-  if (m) return "Liquidación";
-  m = path.match(/^\/backoffice\/administraciones\/(\d+)$/);
-  if (m) return `Contrato N° ${m[1]}`;
-  if (/^\/backoffice\/clientes\/\d+$/.test(path)) return "Ficha del cliente";
-  if (path === "/backoffice/clientes") return "Clientes";
-  if (/^\/backoffice\/historial\/\d+$/.test(path)) return "Historial de la propiedad";
-  if (path === "/backoffice/historial") return "Historial";
-
+  const delMenu = pantallaDelMenu(path);
+  if (delMenu) return delMenu.label;
+  for (const [re, nombre] of FICHAS) {
+    const m = path.match(re);
+    if (m) return nombre(m);
+  }
   return "Pantalla anterior";
+}
+
+/** Sección del menú a la que pertenece una ruta (el Panel solo en /backoffice). */
+export function seccionDeRuta(path: string): NavSection | null {
+  let mejor: NavSection | null = null;
+  for (const s of NAV_SECTIONS) {
+    const coincide = s.href === "/backoffice" ? path === s.href : path === s.href || path.startsWith(`${s.href}/`);
+    if (coincide && (!mejor || s.href.length > mejor.href.length)) mejor = s;
+  }
+  return mejor;
+}
+
+/**
+ * Subsección activa: la de prefijo más largo, porque el href de la
+ * sección (/backoffice/administraciones) también es prefijo de sus
+ * hermanas (/backoffice/administraciones/liquidaciones).
+ */
+export function hijoActivo(path: string, hijos: NavChild[]): string | null {
+  const matches = hijos.filter((c) => path === c.href || path.startsWith(`${c.href}/`));
+  if (matches.length === 0) return null;
+  return matches.reduce((largo, c) => (c.href.length > largo.href.length ? c : largo)).href;
+}
+
+/**
+ * Qué ruta usar para marcar sección y pestaña. En una ficha a la que se
+ * llegó desde una pantalla de la misma sección, se marca esa pantalla:
+ * una liquidación abierta desde Liquidaciones marca "Liquidaciones", no
+ * "Contratos". Se sigue la cadena de `desde` (liquidación ← contrato ←
+ * Morosidad). Si el origen es de otra sección, o no hay, se marca según
+ * la ruta propia.
+ */
+export function rutaParaResaltar(path: string, desde: string | string[] | null | undefined): string {
+  let actual = desdeSeguro(desde);
+  for (let i = 0; i < 6 && actual; i++) {
+    const origen = soloPath(actual);
+    if (pantallaDelMenu(origen)) {
+      return seccionDeRuta(origen)?.href === seccionDeRuta(path)?.href ? origen : path;
+    }
+    actual = desdeSeguro(new URL(actual, "http://x").searchParams.get(PARAM_DESDE));
+  }
+  return path;
 }
 
 /**

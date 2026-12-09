@@ -1,4 +1,4 @@
-import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
 import { requirePermission } from "@/lib/auth";
 import { getAgents } from "@/lib/caja";
 import { MAX_FOTOS_POR_PROPIEDAD } from "@/lib/property-images";
@@ -13,9 +13,12 @@ export default async function NuevaPropiedadPage() {
 
   return (
     <div className="max-w-5xl w-full mx-auto">
-      <Link href="/backoffice/propiedades" className="mb-2 inline-block text-xs text-accent hover:underline">
-        ← Propiedades
-      </Link>
+      <RutaNavegacion
+        migas={[
+          { label: "Propiedades", href: "/backoffice/propiedades" },
+          { label: "Nueva propiedad" },
+        ]}
+      />
       <h1 className="mb-1 text-xl font-semibold text-foreground">Nueva propiedad</h1>
       <p className="mb-6 text-sm text-muted">
         El código se asigna solo (el siguiente de la numeración). Se crea sin publicar: se publica desde la ficha, una vez

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { getMoraChargesSummary, getOverduePayments, moraBucketFor } from "@/lib/alquileres";
 import { conDesde } from "@/lib/navegacion";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
-import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
 
@@ -51,7 +51,7 @@ export default async function MorosidadPage() {
   return (
     <div className="space-y-8">
       <div>
-        <AdministracionesTabs active="morosidad" />
+        <SeccionTabs ruta="/backoffice/administraciones/morosidad" />
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Morosidad</h1>
         <p className="mt-1 text-xs sm:text-sm text-muted">
           Seguimiento de atrasos vigentes y de los intereses por mora cargados a lo largo del tiempo.
