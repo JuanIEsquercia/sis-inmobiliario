@@ -10,12 +10,15 @@
 // Uso:
 //   local:       npm run local:copiar-fotos
 //   producción:  npm run copiar-fotos -- --confirmar=<host>
+//   sin tope:    agregar --todas (copia todas las fotos de cada propiedad,
+//                no solo las primeras 8; para el corte con Adinco)
 import "dotenv/config";
 import { confirmarDestino } from "./destino";
 
 confirmarDestino();
 
 const CONCURRENCIA = 4; // propiedades en paralelo
+const TODAS = process.argv.includes("--todas");
 
 async function main() {
   const { prisma } = await import("../src/lib/prisma");
@@ -32,7 +35,7 @@ async function main() {
 
   for (let i = 0; i < listings.length; i += CONCURRENCIA) {
     const tanda = listings.slice(i, i + CONCURRENCIA);
-    const resultados = await Promise.all(tanda.map((l) => copiarFotosDeListing(l.id, admin)));
+    const resultados = await Promise.all(tanda.map((l) => copiarFotosDeListing(l.id, admin, { todas: TODAS })));
     for (const r of resultados) {
       total.copiadas += r.copiadas;
       total.yaEstaban += r.yaEstaban;
@@ -60,6 +63,10 @@ async function main() {
     prisma.listing.count({ where: { images: { some: {} }, NOT: { images: { some: { storagePath: { not: null } } } } } }),
   ]);
   console.log(`  En la base: ${conCopia} fotos con copia propia; propiedades con fotos pero sin ninguna copia: ${sinCopiaDentroDelTope}`);
+  if (TODAS) {
+    const sinCopia = await prisma.listingImage.count({ where: { storagePath: null } });
+    console.log(`  Fotos que siguen sin copia (dependen de Adinco): ${sinCopia}`);
+  }
   await prisma.$disconnect();
 }
 
