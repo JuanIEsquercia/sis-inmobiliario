@@ -5,14 +5,8 @@ import { withRetry } from "@/lib/db-retry";
 import { ESTADOS_NO_PUBLICABLES } from "@/lib/propiedades";
 import type { Prisma } from "@/generated/prisma/client";
 
-// Migración de Adinco (diciembre 2026): el sync automático y el botón
-// del backoffice quedan apagados. Con todas las fichas en "Vigente" en
-// Adinco para capturarlas, cualquier sync publicaría en el sitio las
-// alquiladas y vendidas. La importación se hace a mano con
-// `npm run sync -- --archivo <xml>` seguida de `restaurar-estados` (ver
-// docs/ventana-produccion.md). Después del corte el sync no se vuelve a
-// usar.
-export const SYNC_ADINCO_APAGADO = true;
+// Interruptores del sync (botón manual / automático): ver sync-config.ts.
+export { SYNC_ADINCO_APAGADO, SYNC_ADINCO_AUTOMATICO } from "@/lib/sync-config";
 
 export interface SyncResult {
   skippedUnchanged: boolean;
@@ -23,6 +17,10 @@ export interface SyncResult {
   // abajo). Antes se reprocesaban igual que los que sí cambiaron.
   unchanged: number;
   delisted: number;
+  // Avisos nuevos de Adinco que no se importaron porque su código ya lo
+  // usa otra ficha (Adinco y nuestro sistema numeran cada uno por su
+  // lado). Formato "código (id de Adinco)".
+  codigosRepetidos: string[];
   parseErrors: { index: number; reason: string }[];
   durationMs: number;
   // Fecha del archivo de Adinco según su servidor (Last-Modified), o null
@@ -87,6 +85,7 @@ export async function runSync(
         updated: 0,
         unchanged: 0,
         delisted: 0,
+        codigosRepetidos: [],
         parseErrors: [],
         durationMs: Date.now() - start,
         feedLastModified: fechaHttp(lastModified),
@@ -114,6 +113,16 @@ export async function runSync(
     })
   );
   const existingByExternalId = new Map(existingListings.map((l) => [l.externalId, l]));
+
+  // Códigos ya usados por fichas que no son este aviso. Un aviso nuevo de
+  // Adinco con un código que ya tiene otra ficha (por ejemplo una propia
+  // creada acá con el mismo número) no se importa: el código es la URL
+  // pública de la ficha y quedarían dos con la misma.
+  const fichasConCodigo = await withRetry(() =>
+    prisma.listing.findMany({ where: { code: { not: null } }, select: { code: true, externalId: true } })
+  );
+  const externalIdPorCodigo = new Map(fichasConCodigo.map((f) => [f.code!, f.externalId]));
+  const codigosRepetidos: string[] = [];
 
   // Las agencias se resuelven todas de una vez ANTES del loop principal
   // (son pocas y se repiten entre avisos) — así el loop de abajo no
@@ -155,6 +164,14 @@ export async function runSync(
     const esPropia = existing?.origin === "PROPIA";
     if (esPropia || (!options.force && existing && existing.sourceUpdatedAt?.getTime() === listing.sourceUpdatedAt?.getTime())) {
       unchanged++;
+      done++;
+      options.onProgress?.(done, total);
+      return;
+    }
+
+    const duenoDelCodigo = listing.code ? externalIdPorCodigo.get(listing.code) : undefined;
+    if (!existing && duenoDelCodigo && duenoDelCodigo !== listing.externalId) {
+      codigosRepetidos.push(`${listing.code} (id de Adinco ${listing.externalId})`);
       done++;
       options.onProgress?.(done, total);
       return;
@@ -274,6 +291,7 @@ export async function runSync(
     updated,
     unchanged,
     delisted,
+    codigosRepetidos,
     parseErrors: skipped,
     durationMs: Date.now() - start,
     feedLastModified: fechaHttp(lastModified),

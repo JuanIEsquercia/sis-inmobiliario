@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { timingSafeEqual } from "crypto";
-import { runSync, SYNC_ADINCO_APAGADO } from "@/lib/sync";
+import { runSync, SYNC_ADINCO_APAGADO, SYNC_ADINCO_AUTOMATICO } from "@/lib/sync";
 
 // El sync completo de los ~150 avisos tardó 26,5 s la vez que hubo que
 // recuperar 23 días de atraso (137 avisos cambiados). El día a día es
@@ -77,6 +77,12 @@ export async function GET(request: NextRequest) {
   const provided = request.headers.get("authorization");
   if (!provided || !secretsMatch(provided, `Bearer ${cronSecret}`)) {
     return NextResponse.json({ error: "No autorizado" }, { status: 401 });
+  }
+
+  // Desde el corte con Adinco no hay sync automático, solo el botón del
+  // backoffice (ver src/lib/sync.ts). 200 para que no figure como fallido.
+  if (!SYNC_ADINCO_AUTOMATICO) {
+    return NextResponse.json({ apagado: true, mensaje: "Sync automático de Adinco apagado: se sincroniza solo con el botón del backoffice." });
   }
 
   // El cron nunca fuerza: si el feed no cambió desde la última corrida

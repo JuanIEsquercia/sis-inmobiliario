@@ -85,7 +85,7 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
   if (SYNC_ADINCO_APAGADO) {
     return {
       ok: false,
-      error: "La sincronización con Adinco está apagada por la migración: con todo vigente en Adinco publicaría las alquiladas y vendidas.",
+      error: "La sincronización con Adinco está apagada: las propiedades se cargan y se editan solo desde este sistema.",
     };
   }
 
@@ -98,7 +98,7 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
       return {
         ok: true,
         message: archivo
-          ? `Adinco todavía no regeneró su archivo: sigue siendo el del ${archivo}, así que no había nada nuevo para traer. Lo que se cambió en Adinco después de esa hora va a entrar cuando Adinco lo actualice (podés volver a probar más tarde; además se sincroniza solo a las 18:00).`
+          ? `Adinco todavía no regeneró su archivo: sigue siendo el del ${archivo}, así que no había nada nuevo para traer. Lo que se cargó en Adinco después de esa hora va a entrar cuando Adinco lo actualice: volvé a probar más tarde.`
           : "Adinco todavía no regeneró su archivo desde la última sincronización, así que no había nada nuevo para traer. Los cambios recientes en Adinco van a entrar cuando Adinco lo actualice.",
       };
     }
@@ -117,10 +117,14 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
     ];
 
     const errores = r.parseErrors.length > 0 ? ` · ${r.parseErrors.length} aviso(s) no se pudieron leer` : "";
+    const repetidos =
+      r.codigosRepetidos.length > 0
+        ? ` · NO se importaron ${r.codigosRepetidos.length} propiedad(es) nueva(s) porque su código ya lo usa otra ficha: ${r.codigosRepetidos.join(", ")}. Cargalas acá en el sistema y dalas de baja en Adinco.`
+        : "";
 
     return {
       ok: true,
-      message: `Listo: ${partes.join(", ")}${errores}. Tardó ${Math.round(r.durationMs / 1000)}s.${
+      message: `Listo: ${partes.join(", ")}${errores}${repetidos}. Tardó ${Math.round(r.durationMs / 1000)}s.${
         archivo ? ` Archivo de Adinco del ${archivo}.` : ""
       }`,
     };
