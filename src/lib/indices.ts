@@ -4,8 +4,7 @@
 // aplica (que recalcula en el servidor, nunca confía en lo que mostró la
 // pantalla) y los tests de scripts/tests/reglas.test.ts.
 //
-// Reglas acordadas con la inmobiliaria (y verificadas contra arquiler.com,
-// la calculadora de referencia en Argentina):
+// Reglas acordadas con la inmobiliaria:
 //
 // - Período: va del corte anterior del cronograma del contrato (o de su
 //   inicio, en el primer ajuste) a la fecha de ajuste. Sale del
@@ -22,13 +21,14 @@
 //   ajuste cuatrimestral en mayo → IPC de diciembre a marzo (publicados
 //   de enero a abril). Con niveles del índice eso es:
 //   coeficiente = nivel(mes de ajuste − 2) / nivel(mes de inicio − 2).
-//   arquiler.com usa el mes real (enero a abril) — es la diferencia
-//   buscada, no un error de este cálculo.
+//   Una calculadora que use el mes real (enero a abril) va a dar otro
+//   número: es una decisión de criterio, no un error de este cálculo.
 //
 // - Monto nuevo = monto actual × coeficiente con todos sus decimales,
 //   redondeado a pesos enteros (mitad para arriba). El ajuste siguiente
-//   parte de ese monto ya redondeado. El % con 2 decimales es solo para
-//   mostrar. Mismo criterio que arquiler.com.
+//   parte de ese monto ya redondeado, el alquiler que efectivamente se
+//   cobra, y no arrastra los centavos de ajustes anteriores. El % con 2
+//   decimales es solo para mostrar.
 
 import { addMonths } from "./meses";
 
