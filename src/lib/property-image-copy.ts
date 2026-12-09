@@ -12,7 +12,9 @@ import {
 // Copia las fotos de una propiedad desde Adinco a nuestro Storage
 // (bucket público "propiedades"): las primeras MAX_FOTOS_POR_PROPIEDAD,
 // con la destacada primero, procesadas por procesarFoto. Idempotente:
-// las que ya tienen storagePath no se vuelven a copiar.
+// las que ya tienen storagePath no se vuelven a copiar. Con `todas`
+// copia todas las fotos, sin el tope (corte con Adinco: no perder ninguna
+// de las que había allá).
 
 type AdminClient = ReturnType<typeof createAdminClient>;
 
@@ -45,14 +47,18 @@ export interface ResultadoCopia {
   errores: { url: string; motivo: string }[];
 }
 
-export async function copiarFotosDeListing(listingId: number, admin: AdminClient = createAdminClient()): Promise<ResultadoCopia> {
+export async function copiarFotosDeListing(
+  listingId: number,
+  admin: AdminClient = createAdminClient(),
+  opciones: { todas?: boolean } = {}
+): Promise<ResultadoCopia> {
   const resultado: ResultadoCopia = { copiadas: 0, yaEstaban: 0, recortadas: 0, bytesSubidos: 0, errores: [] };
 
   const fotos = await withRetry(() =>
     prisma.listingImage.findMany({
       where: { listingId },
       orderBy: [{ isFeatured: "desc" }, { sortOrder: "asc" }],
-      take: MAX_FOTOS_POR_PROPIEDAD,
+      take: opciones.todas ? undefined : MAX_FOTOS_POR_PROPIEDAD,
       select: { id: true, url: true, storagePath: true },
     })
   );

@@ -35,6 +35,7 @@
     "respaldo:semanal": "tsx scripts/respaldo-semanal.ts",
     "foto-estados": "tsx scripts/foto-estados.ts",
     "restaurar-estados": "tsx scripts/restaurar-estados.ts",
+    "pasar-a-propias": "tsx scripts/pasar-a-propias.ts",
     "local:restaurar-estados": "node scripts/local/run.mjs tsx scripts/restaurar-estados.ts",
     "test": "tsx scripts/tests/reglas.test.ts"
   },
