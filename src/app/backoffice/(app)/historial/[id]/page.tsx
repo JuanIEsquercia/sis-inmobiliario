@@ -5,6 +5,7 @@ import { getUnitById, clientLabel } from "@/lib/alquileres";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton";
 import { actualizarUnidad, eliminarUnidad } from "../actions";
+import { conDesde } from "@/lib/navegacion";
 
 // Incluye BORRADOR/FIRMADO (colocaciones, ver comentario en
 // ContractStatus) — el historial de la unidad no filtra por
@@ -113,7 +114,7 @@ export default async function HistorialUnidadPage({ params }: PageProps) {
             {unit.contracts.map((c) => (
               <li key={c.id} className="rounded-lg border border-border p-3 text-sm">
                 <div className="flex items-center justify-between">
-                  <Link href={`/backoffice/administraciones/${c.id}`} className="font-medium text-foreground hover:underline">
+                  <Link href={conDesde(`/backoffice/administraciones/${c.id}`, `/backoffice/historial/${id}`)} className="font-medium text-foreground hover:underline">
                     {fmtDate.format(c.startDate)} — {fmtDate.format(c.endDate)}
                   </Link>
                   <span className="text-xs text-muted">{statusLabels[c.status]}</span>
