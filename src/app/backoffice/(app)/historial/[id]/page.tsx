@@ -1,11 +1,12 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getUnitById, clientLabel } from "@/lib/alquileres";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton";
 import { actualizarUnidad, eliminarUnidad } from "../actions";
-import { conDesde } from "@/lib/navegacion";
+import { conDesde, destinoVolver } from "@/lib/navegacion";
 
 // Incluye BORRADOR/FIRMADO (colocaciones, ver comentario en
 // ContractStatus) — el historial de la unidad no filtra por
@@ -25,11 +26,13 @@ const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigit
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
-export default async function HistorialUnidadPage({ params }: PageProps) {
+export default async function HistorialUnidadPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("historial.ver");
   const { id } = await params;
+  const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) notFound();
 
@@ -41,9 +44,13 @@ export default async function HistorialUnidadPage({ params }: PageProps) {
 
   return (
     <div className="max-w-6xl w-full mx-auto">
-      <Link href="/backoffice/historial" className="mb-2 inline-block text-xs text-accent hover:underline">
-        ← Historial de propiedades
-      </Link>
+      <RutaNavegacion
+        migas={[
+          { label: "Historial", href: "/backoffice/historial" },
+          { label: unit.address },
+        ]}
+        volver={destinoVolver(desde, { href: "/backoffice/historial", label: "Historial" })}
+      />
       <div className="flex flex-wrap items-start justify-between gap-3">
         <h1 className="text-xl font-semibold text-foreground">{unit.address}</h1>
         {canEditar && sinOperaciones && (

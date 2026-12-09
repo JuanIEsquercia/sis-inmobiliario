@@ -1,4 +1,6 @@
 import Image from "next/image";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
@@ -21,6 +23,13 @@ export default async function EditarUsuarioPage({ params }: PageProps) {
 
   return (
     <div className="max-w-5xl w-full mx-auto">
+      <SeccionTabs ruta={`/backoffice/usuarios/${profile.id}`} />
+      <RutaNavegacion
+        migas={[
+          { label: "Usuarios", href: "/backoffice/usuarios" },
+          { label: `@${profile.username}` },
+        ]}
+      />
       <h1 className="mb-1 text-2xl font-bold tracking-tight text-foreground">@{profile.username}</h1>
       <p className="mb-6 text-xs text-muted font-medium">{profile.email}</p>
 

@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
+import { conDesde, destinoVolver } from "@/lib/navegacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { requirePermission, cajaOwnerId } from "@/lib/auth";
@@ -26,11 +29,13 @@ const methodLabels: Record<string, string> = {
 
 interface PageProps {
   params: Promise<{ id: string }>;
+  searchParams: Promise<{ desde?: string | string[] }>;
 }
 
-export default async function VentaDetailPage({ params }: PageProps) {
+export default async function VentaDetailPage({ params, searchParams }: PageProps) {
   const profile = await requirePermission("caja.ver");
   const { id } = await params;
+  const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) notFound();
 
@@ -53,15 +58,21 @@ export default async function VentaDetailPage({ params }: PageProps) {
 
   return (
     <div className="max-w-6xl w-full mx-auto space-y-6">
+      <SeccionTabs ruta={`/backoffice/caja/ventas/${sale.id}`} desde={desde} />
       <div>
-        <Link href="/backoffice/caja/ventas" className="inline-block text-xs font-semibold text-accent hover:underline mb-2">
-          ← Volver a Ventas
-        </Link>
+        <RutaNavegacion
+          migas={[
+            { label: "Caja", href: "/backoffice/caja" },
+            { label: "Ventas", href: "/backoffice/caja/ventas" },
+            { label: `Venta ${sale.unit.propertyCode}` },
+          ]}
+          volver={destinoVolver(desde, { href: "/backoffice/caja/ventas", label: "Ventas" })}
+        />
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
           {sale.unit.propertyCode} — {sale.unit.address}
         </h1>
         <p className="text-xs text-muted mt-1">
-          <Link href={`/backoffice/historial/${sale.unitId}`} className="hover:underline text-accent">
+          <Link href={conDesde(`/backoffice/historial/${sale.unitId}`, `/backoffice/caja/ventas/${sale.id}`)} className="hover:underline text-accent">
             Ver historial completo de la propiedad
           </Link>
         </p>

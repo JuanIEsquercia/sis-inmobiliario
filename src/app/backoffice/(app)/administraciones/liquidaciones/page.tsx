@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getPaymentsForPeriod, getConcepts, paymentBreakdown, ownerSettlement, clientLabel } from "@/lib/alquileres";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
-import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { CustomMonthPicker } from "@/components/backoffice/CustomMonthPicker";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { CargarConceptosDialog } from "@/components/backoffice/CargarConceptosDialog";
@@ -247,7 +247,7 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
   return (
     <div className="space-y-6">
       <div>
-        <AdministracionesTabs active="liquidaciones" />
+        <SeccionTabs ruta="/backoffice/administraciones/liquidaciones" />
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Liquidaciones</h1>
       </div>
 

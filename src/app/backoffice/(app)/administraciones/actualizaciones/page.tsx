@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getContractsDueForIndexation, getContractsNearingEnd, getIndexTypes, clientLabel } from "@/lib/alquileres";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
-import { AdministracionesTabs } from "@/components/backoffice/AdministracionesTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { IndexacionPercentField } from "@/components/backoffice/IndexacionPercentField";
 import { RentCalculatorEmbed } from "@/components/RentCalculatorEmbed";
 import { SearchField } from "@/components/backoffice/SearchField";
@@ -181,7 +181,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
   return (
     <div className="space-y-8">
       <div>
-        <AdministracionesTabs active="actualizaciones" />
+        <SeccionTabs ruta="/backoffice/administraciones/actualizaciones" />
         <h1 id="actualizaciones-atrasadas" className="text-xl sm:text-2xl font-bold tracking-tight text-foreground scroll-mt-6">
           Actualizaciones
         </h1>

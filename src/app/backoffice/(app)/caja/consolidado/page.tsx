@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getMonthlyCashSummary, getCashSummaryByRange } from "@/lib/caja";
-import { CajaTabs } from "@/components/backoffice/CajaTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { CustomMonthPicker } from "@/components/backoffice/CustomMonthPicker";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
@@ -42,7 +42,7 @@ export default async function ConsolidadoPage({ searchParams }: PageProps) {
   return (
     <div className="space-y-6">
       <div>
-        <CajaTabs active="consolidado" />
+        <SeccionTabs ruta="/backoffice/caja/consolidado" />
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Consolidado</h1>
         <p className="mt-1 text-xs sm:text-sm text-muted">Ingresos reales menos egresos reales — el neto de verdad.</p>
       </div>

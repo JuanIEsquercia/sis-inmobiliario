@@ -1,4 +1,6 @@
 import { requirePermission } from "@/lib/auth";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getAgents, getActiveCommissionScheme, toRepartoSchemeInfo } from "@/lib/caja";
 import { UnitPicker } from "@/components/backoffice/UnitPicker";
@@ -15,6 +17,16 @@ export default async function NuevaVentaPage() {
 
   return (
     <div className="max-w-6xl w-full mx-auto space-y-6">
+      <div>
+        <SeccionTabs ruta="/backoffice/caja/ventas/nueva" />
+        <RutaNavegacion
+          migas={[
+            { label: "Caja", href: "/backoffice/caja" },
+            { label: "Ventas", href: "/backoffice/caja/ventas" },
+            { label: "Nueva venta" },
+          ]}
+        />
+      </div>
       <div className="flex items-center justify-between border-b border-border/50 pb-4">
         <div>
           <h1 className="text-2xl font-extrabold tracking-tight text-foreground">Nueva Venta</h1>

@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getBudgetConcepts } from "@/lib/presupuestos";
-import { PresupuestosTabs } from "@/components/backoffice/PresupuestosTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton";
 import { crearConcepto, actualizarConcepto, eliminarConcepto } from "../actions";
@@ -17,7 +17,7 @@ export default async function ConceptosPage({ searchParams }: PageProps) {
 
   return (
     <div className="max-w-5xl">
-      <PresupuestosTabs active="conceptos" />
+      <SeccionTabs ruta="/backoffice/presupuestos/conceptos" />
       <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">Catálogo de conceptos predeterminados</h1>

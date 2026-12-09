@@ -1,4 +1,5 @@
-import Link from "next/link";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { notFound } from "next/navigation";
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
@@ -74,9 +75,15 @@ export default async function AgenteDetailPage({ params, searchParams }: PagePro
   return (
     <div className="max-w-4xl">
       {viewerProfile.permissions.includes("agentes.ver_todos") && (
-        <Link href="/backoffice/agentes" className="mb-4 inline-block text-sm text-accent hover:underline">
-          ← Pagos a agentes
-        </Link>
+        <>
+          <SeccionTabs ruta={`/backoffice/agentes/${agent.id}`} />
+          <RutaNavegacion
+            migas={[
+              { label: "Pagos a agentes", href: "/backoffice/agentes" },
+              { label: `${agent.lastName} ${agent.firstName}` },
+            ]}
+          />
+        </>
       )}
 
       <h1 className="mb-1 text-xl font-semibold text-foreground">

@@ -1,4 +1,6 @@
 import { requirePermission } from "@/lib/auth";
+import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { RolePermissionsFields } from "@/components/backoffice/RolePermissionsFields";
 import { ROLE_DEFAULT_PERMISSIONS } from "@/lib/permissions";
@@ -9,6 +11,13 @@ export default async function NuevoUsuarioPage() {
 
   return (
     <div className="max-w-5xl w-full mx-auto">
+      <SeccionTabs ruta="/backoffice/usuarios/nuevo" />
+      <RutaNavegacion
+        migas={[
+          { label: "Usuarios", href: "/backoffice/usuarios" },
+          { label: "Nuevo usuario" },
+        ]}
+      />
       <div className="mb-6">
         <h1 className="text-2xl font-bold tracking-tight text-foreground">Nuevo Usuario</h1>
         <p className="text-xs text-muted mt-1">Crea un nuevo usuario de staff para otorgarle acceso al sistema de gestión.</p>

@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { requirePermission } from "@/lib/auth";
 import { getExpenseCategories, getExpenses } from "@/lib/caja";
-import { CajaTabs } from "@/components/backoffice/CajaTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { DatePicker } from "@/components/backoffice/DatePicker";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { crearCategoriaGasto, registrarGasto } from "../actions";
@@ -39,7 +39,7 @@ export default async function EgresosPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-6">
-      <CajaTabs active="egresos" />
+      <SeccionTabs ruta="/backoffice/caja/egresos" />
 
       <div>
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Egresos y Gastos</h1>

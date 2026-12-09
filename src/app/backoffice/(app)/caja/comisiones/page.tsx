@@ -2,7 +2,7 @@ import Link from "next/link";
 import { requirePermission, cajaOwnerId } from "@/lib/auth";
 import { getRentalCommissions, agentLabel } from "@/lib/caja";
 import { clientLabel } from "@/lib/alquileres";
-import { CajaTabs } from "@/components/backoffice/CajaTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
@@ -19,11 +19,11 @@ export default async function ComisionesPage() {
 
   return (
     <div className="space-y-6">
-      <CajaTabs active="comisiones" />
+      <SeccionTabs ruta="/backoffice/caja/comisiones" />
 
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <div>
-          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Comisiones de Alquileres</h1>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Comisión de alquileres</h1>
           <p className="mt-1 text-xs sm:text-sm text-muted leading-relaxed max-w-3xl">
             Comisiones por colocación y renovación de alquileres. Suma a la Caja una vez confirmado el cobro.
           </p>

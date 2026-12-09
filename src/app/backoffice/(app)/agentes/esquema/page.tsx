@@ -1,7 +1,7 @@
 import { requirePermission } from "@/lib/auth";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getAgents, getCommissionSchemeHistory } from "@/lib/caja";
-import { AgentesTabs } from "@/components/backoffice/AgentesTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { AgentSelect } from "@/components/backoffice/AgentSelect";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { crearEsquemaComision } from "../actions";
@@ -46,7 +46,7 @@ export default async function EsquemaPage() {
 
   return (
     <div>
-      <AgentesTabs active="esquema" showEsquema />
+      <SeccionTabs ruta="/backoffice/agentes/esquema" />
       <h1 className="mb-1 text-xl font-semibold text-foreground">Esquema de comisiones</h1>
       <p className="mb-6 text-sm text-muted">
         Cada edición carga una versión nueva — las ventas y alquileres ya cerrados conservan el reparto con el que se

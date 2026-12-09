@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { getContractById, getContractGroups, getIndexTypes, mesActualArgentina, paymentTotal } from "@/lib/alquileres";
@@ -195,6 +196,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
 
   return (
     <div className="max-w-6xl w-full mx-auto">
+      <SeccionTabs ruta={`/backoffice/administraciones/${contract.id}`} desde={desde} />
       <RutaNavegacion
         migas={[
           { label: "Administraciones", href: "/backoffice/administraciones" },
@@ -234,14 +236,14 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
             </details>
           )}
           <p className="text-xs text-muted mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link href={`/backoffice/historial/${contract.unit.id}`} className="hover:underline font-semibold text-accent">
+            <Link href={conDesde(`/backoffice/historial/${contract.unit.id}`, estaFicha)} className="hover:underline font-semibold text-accent">
               Código {contract.unit.propertyCode}
             </Link>{" "}
             · <span>Contrato N° {contract.id}</span> ·{" "}
             <span>
               Inquilino:{" "}
               {contract.tenant ? (
-                <Link href={`/backoffice/clientes/${contract.tenant.id}`} className="hover:underline font-semibold text-foreground">
+                <Link href={conDesde(`/backoffice/clientes/${contract.tenant.id}`, estaFicha)} className="hover:underline font-semibold text-foreground">
                   {contract.tenant.firstName} {contract.tenant.lastName}
                 </Link>
               ) : (
@@ -252,7 +254,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
             <span>
               Propietario:{" "}
               {contract.owner ? (
-                <Link href={`/backoffice/clientes/${contract.owner.id}`} className="hover:underline font-semibold text-foreground">
+                <Link href={conDesde(`/backoffice/clientes/${contract.owner.id}`, estaFicha)} className="hover:underline font-semibold text-foreground">
                   {contract.owner.firstName} {contract.owner.lastName}
                 </Link>
               ) : (
@@ -552,7 +554,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
                 {profile.permissions.includes("caja.ver") && (
                   <>
                     {" · "}
-                    <Link href={`/backoffice/caja/comisiones/${contract.rentalCommission.id}`} className="text-accent hover:underline">
+                    <Link href={conDesde(`/backoffice/caja/comisiones/${contract.rentalCommission.id}`, estaFicha)} className="text-accent hover:underline">
                       Ver cobro
                     </Link>
                   </>
@@ -701,7 +703,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
               <ul className="flex flex-col gap-2.5 text-xs">
                 {contract.guarantors.map((g) => (
                   <li key={g.id} className="text-foreground border-b border-border/30 pb-2 last:border-0 last:pb-0">
-                    <Link href={`/backoffice/clientes/${g.client.id}`} className="font-semibold text-accent hover:underline block mb-0.5">
+                    <Link href={conDesde(`/backoffice/clientes/${g.client.id}`, estaFicha)} className="font-semibold text-accent hover:underline block mb-0.5">
                       {g.client.firstName} {g.client.lastName}
                     </Link>
                     <span className="text-muted block">

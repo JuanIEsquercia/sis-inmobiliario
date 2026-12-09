@@ -1,13 +1,15 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { useState } from "react";
-import { NAV_SECTIONS, type NavChild } from "@/lib/nav-links";
+import { NAV_SECTIONS } from "@/lib/nav-links";
+import { hijoActivo, rutaParaResaltar, seccionDeRuta } from "@/lib/navegacion";
 
 // Íconos por href — separados de NAV_SECTIONS porque esa data también la
-// usa el buscador global (Ctrl+K), que no necesita renderizar SVGs.
-const icons: Record<string, (className: string) => React.ReactNode> = {
+// usa el buscador global (Ctrl+K), que no necesita renderizar SVGs. Los
+// usa también la barra de accesos del celular (BackofficeShell).
+export const NAV_ICONS: Record<string, (className: string) => React.ReactNode> = {
   "/backoffice": (className) => (
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" className={className}>
       <rect x="3" y="3" width="7" height="9" rx="1.5" />
@@ -92,16 +94,6 @@ const icons: Record<string, (className: string) => React.ReactNode> = {
   ),
 };
 
-// Un link "hijo" está activo si es el de prefijo más largo que matchea
-// el pathname actual — necesario porque el href de la sección (ej.
-// "/backoffice/administraciones") es también prefijo de sus propios
-// hermanos ("/backoffice/administraciones/liquidaciones").
-function activeChildHref(pathname: string, children: NavChild[]): string | null {
-  const matches = children.filter((c) => pathname === c.href || pathname.startsWith(`${c.href}/`));
-  if (matches.length === 0) return null;
-  return matches.reduce((longest, c) => (c.href.length > longest.href.length ? c : longest)).href;
-}
-
 interface SidebarProps {
   permissions: string[];
   className?: string;
@@ -110,6 +102,11 @@ interface SidebarProps {
 
 export function Sidebar({ permissions, className, onLinkClick }: SidebarProps) {
   const pathname = usePathname();
+  // En una ficha abierta desde otra pantalla de la misma sección, se
+  // marca esa pantalla (una liquidación abierta desde Morosidad marca
+  // Morosidad, no Contratos): ver rutaParaResaltar.
+  const ruta = rutaParaResaltar(pathname, useSearchParams().get("desde"));
+  const seccionActiva = seccionDeRuta(ruta)?.href;
   // Preferencia explícita del usuario sobre cada sección (desplegada o
   // contraída), aparte de en qué ruta esté parado. Sin entrada acá, el
   // default es "desplegada si estoy adentro de esa sección" — con
@@ -122,9 +119,7 @@ export function Sidebar({ permissions, className, onLinkClick }: SidebarProps) {
       {NAV_SECTIONS
         .filter((link) => !link.permission || permissions.includes(link.permission))
         .map((link) => {
-          const isActive = link.href === "/backoffice"
-            ? pathname === "/backoffice"
-            : pathname.startsWith(link.href);
+          const isActive = link.href === seccionActiva;
 
           const visibleChildren = link.children?.filter(
             (child) => !child.permission || permissions.includes(child.permission)
@@ -132,7 +127,7 @@ export function Sidebar({ permissions, className, onLinkClick }: SidebarProps) {
           const hasChildren = !!visibleChildren && visibleChildren.length > 0;
           const override = overrides[link.href];
           const isExpanded = override ?? isActive;
-          const activeChild = isActive && visibleChildren ? activeChildHref(pathname, visibleChildren) : null;
+          const activeChild = isActive && visibleChildren ? hijoActivo(ruta, visibleChildren) : null;
 
           return (
             <div key={link.href} className="flex flex-col">
@@ -155,7 +150,7 @@ export function Sidebar({ permissions, className, onLinkClick }: SidebarProps) {
                   }}
                   className="flex flex-1 items-center gap-3 px-4 py-3 text-xs font-bold uppercase tracking-wider cursor-pointer"
                 >
-                  {icons[link.href]?.(`h-[16px] w-[16px] flex-none ${isActive ? "text-accent" : "text-muted/70"}`)}
+                  {NAV_ICONS[link.href]?.(`h-[16px] w-[16px] flex-none ${isActive ? "text-accent" : "text-muted/70"}`)}
                   <span>{link.label}</span>
                   <IndicadorCarga />
                 </Link>

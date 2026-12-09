@@ -2,7 +2,7 @@ import { requirePermission, cajaOwnerId } from "@/lib/auth";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getCashMovements } from "@/lib/caja";
 import { getPaymentsPendingFeeConfirmation, paymentBreakdown, clientLabel } from "@/lib/alquileres";
-import { CajaTabs } from "@/components/backoffice/CajaTabs";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { confirmarCobroComision } from "../actions";
 
@@ -35,10 +35,10 @@ export default async function AdministracionCajaPage() {
 
   return (
     <div className="space-y-6">
-      <CajaTabs active="administracion" />
+      <SeccionTabs ruta="/backoffice/caja/administracion" />
 
       <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Administración de Alquileres</h1>
+        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Comisión de administración</h1>
         <p className="mt-1 text-xs sm:text-sm text-muted leading-relaxed max-w-3xl">
           Ingreso por el % de administración de cada liquidación mensual. Se suma a la Caja cuando se confirma
           que la inmobiliaria posee el dinero en mano.
