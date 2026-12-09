@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getAgents } from "@/lib/caja";
-import { ESTADOS, ESTADOS_NO_PUBLICABLES, ORIGEN_LABEL, getPropiedadById } from "@/lib/propiedades";
+import { ESTADOS, ORIGEN_LABEL, getPropiedadById } from "@/lib/propiedades";
 import { formatDate, operationLabel } from "@/lib/format";
 import { PropiedadResumen } from "@/components/backoffice/PropiedadResumen";
 import { LlaveFields } from "@/components/backoffice/LlaveFields";
@@ -18,7 +18,7 @@ import { SubmitButton } from "@/components/backoffice/SubmitButton";
 import { EstadoPropiedadBadge } from "@/components/backoffice/EstadoPropiedadBadge";
 import { PropiedadFotos } from "@/components/backoffice/PropiedadFotos";
 import { PropiedadPublicacionFields } from "@/components/backoffice/PropiedadPublicacionFields";
-import { actualizarDatosInternos, actualizarPublicacion, convertirAPropia, publicarPropiedad } from "../actions";
+import { actualizarDatosInternos, actualizarPublicacion, convertirAPropia } from "../actions";
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -95,16 +95,6 @@ export default async function PropiedadPage({ params }: PageProps) {
               Ver en el sitio ↗
             </Link>
           )}
-          {esPropia && canPublicar && (
-            <ActionForm
-              action={publicarPropiedad.bind(null, p.id, !p.isActive)}
-              mensajeExito={p.isActive ? "Propiedad despublicada" : "Propiedad publicada"}
-            >
-              <SubmitButton className={p.isActive ? botonSecundario : boton}>
-                {p.isActive ? "Despublicar" : "Publicar en el sitio"}
-              </SubmitButton>
-            </ActionForm>
-          )}
         </div>
       </div>
 
@@ -114,8 +104,11 @@ export default async function PropiedadPage({ params }: PageProps) {
           (el sync de cada día los actualiza). Acá se cargan los datos internos.
         </p>
       )}
-      {esPropia && !p.isActive && ESTADOS_NO_PUBLICABLES.includes(p.status) && (
-        <p className="mt-4 text-xs text-muted">No se puede publicar mientras esté {p.status.toLowerCase()}.</p>
+      {esPropia && (
+        <p className="mt-4 text-xs text-muted">
+          La publicación sigue al estado comercial: Disponible o Reservada se ve en el sitio; Vendida, Alquilada o
+          Suspendida no. Para sacarla del sitio sin venderla ni alquilarla, pasala a Suspendida.
+        </p>
       )}
 
       <div className="mt-6 grid grid-cols-1 gap-6 lg:grid-cols-3">

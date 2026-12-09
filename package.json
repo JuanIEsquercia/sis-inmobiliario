@@ -25,6 +25,7 @@
     "copiar-fotos": "tsx scripts/copiar-fotos.ts",
     "local:importar-planilla": "node scripts/local/run.mjs tsx scripts/importar-planilla.ts",
     "importar-planilla": "tsx scripts/importar-planilla.ts",
+    "alinear-publicacion": "tsx scripts/alinear-publicacion.ts",
     "vincular-historial": "tsx scripts/vincular-historial.ts",
     "local:vincular-historial": "node scripts/local/run.mjs tsx scripts/vincular-historial.ts",
     "verificar:migracion": "tsx scripts/verificar-migracion.ts",

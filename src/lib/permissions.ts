@@ -43,7 +43,7 @@ export const PERMISSION_TREE: PermissionGroup[] = [
       // Alta de fichas propias y edición: en las que vienen de Adinco,
       // solo los datos internos (estado, captador, notas) hasta el corte.
       { key: "propiedades.editar", label: "Dar de alta y editar fichas (estado, captador, datos y fotos)" },
-      { key: "propiedades.publicar", label: "Publicar o despublicar fichas en el sitio web" },
+      { key: "propiedades.publicar", label: "Publicar fichas en el sitio web (pasarlas a Disponible o Reservada)" },
     ],
   },
   {
