@@ -24,10 +24,11 @@ export default async function SitioPage() {
       <section className="mb-8 rounded-xl border border-border p-5">
         <h2 className="mb-1 text-sm font-medium text-foreground">Catálogo de propiedades</h2>
         <p className="mb-4 text-sm text-muted">
-          Las propiedades del sitio se traen del archivo que publica Adinco. Se sincroniza solo, todos los días a las
-          18:00, y el botón lo hace en el momento. Ojo: el botón trae lo que Adinco ya puso en su archivo, y Adinco lo
-          regenera por su cuenta, no cuando se guarda un cambio. Si algo que cargaste en Adinco no aparece, es que todavía
-          no está en el archivo: volvé a probar más tarde.
+          Las propiedades se cargan y se editan en este sistema. Mientras termina la transición, el botón trae de Adinco
+          solo las propiedades <strong>nuevas</strong> que se hayan cargado allá; los cambios hechos en Adinco a una
+          propiedad que ya está acá no se aplican. No se sincroniza solo: únicamente cuando se aprieta el botón. Ojo: el
+          botón trae lo que Adinco ya puso en su archivo, y Adinco lo regenera por su cuenta, no cuando se guarda un
+          cambio. Si algo que cargaste en Adinco no aparece, volvé a probar más tarde.
         </p>
 
         <div className="mb-4 flex flex-wrap items-center gap-2 text-sm">

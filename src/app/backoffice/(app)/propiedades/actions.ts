@@ -3,7 +3,8 @@
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
-import { requirePermission } from "@/lib/auth";
+import { requireAdmin, requirePermission } from "@/lib/auth";
+import { SYNC_ADINCO_APAGADO } from "@/lib/sync-config";
 import { conAviso, conAvisoDato } from "@/lib/accion";
 import { optionalDecimal, optionalInt, optionalStr, requiredStr } from "@/lib/form-utils";
 import { normalizeForSearch } from "@/lib/search-text";
@@ -453,4 +454,49 @@ export const moverFoto = conAviso(async function moverFoto(id: number, imageId: 
   if (i < 0 || j < 0 || j >= ids.length) return;
   [ids[i], ids[j]] = [ids[j], ids[i]];
   await renumerar(id, ids);
+});
+
+// --- Eliminar una ficha cargada por error ------------------------------
+
+// Solo ADMIN, y solo si la ficha no tiene historia: sin unidades
+// (operaciones o contratos), visitas ni pedidos resueltos con ella. Una
+// ficha con algo de eso no se borra: se pasa a Suspendida, que la saca
+// del sitio sin perder nada. Las métricas del sitio quedan, sin la ficha
+// (SiteEvent.listingId pasa a null).
+export const eliminarPropiedad = conAviso(async function eliminarPropiedad(id: number) {
+  await requireAdmin();
+  const ficha = await withRetry(() =>
+    prisma.listing.findUnique({
+      where: { id },
+      select: {
+        externalId: true,
+        images: { select: { storagePath: true } },
+        _count: { select: { units: true, visits: true, matchedPedidos: true } },
+      },
+    })
+  );
+  if (!ficha) throw new Error("La propiedad ya no existe.");
+
+  const asociado = [
+    ficha._count.units > 0 && `${ficha._count.units} operación(es) o contrato(s)`,
+    ficha._count.visits > 0 && `${ficha._count.visits} visita(s)`,
+    ficha._count.matchedPedidos > 0 && `${ficha._count.matchedPedidos} pedido(s)`,
+  ].filter(Boolean);
+  if (asociado.length > 0) {
+    throw new Error(`No se puede eliminar: tiene ${asociado.join(", ")}. Para sacarla del sitio, pasala a Suspendida.`);
+  }
+  // Una ficha que vino de Adinco: si sigue en el archivo de Adinco, el
+  // botón de sincronizar la volvería a traer como nueva.
+  if (!SYNC_ADINCO_APAGADO && !ficha.externalId.startsWith("propia-")) {
+    throw new Error(
+      "Esta ficha vino de Adinco: si la borrás acá, el botón de sincronizar la vuelve a traer mientras siga en Adinco. Dala de baja en Adinco primero, o pasala a Suspendida."
+    );
+  }
+
+  // Fotos y videos se borran en cascada con la ficha.
+  await withRetry(() => prisma.listing.delete({ where: { id } }));
+  for (const f of ficha.images) await borrarArchivos(f.storagePath);
+
+  revalidatePath("/backoffice/propiedades");
+  revalidatePath("/", "layout");
 });

@@ -1,4 +1,5 @@
 import { prisma } from "@/lib/prisma";
+import { SYNC_ADINCO_AUTOMATICO } from "@/lib/sync-config";
 import { withRetry } from "@/lib/db-retry";
 
 // Para el carrusel del sitio público — solo las activas, en el orden
@@ -40,7 +41,9 @@ export async function getSyncState() {
   return {
     lastSyncedAt: state?.lastSyncedAt ?? null,
     feedLastModified: archivo && !Number.isNaN(archivo.getTime()) ? archivo : null,
-    atrasado: horas === null || horas > HORAS_PARA_CONSIDERAR_ATRASADO,
+    // Sin sync automático (después del corte, solo el botón) no hay un
+    // ritmo esperado: no se marca atrasado.
+    atrasado: SYNC_ADINCO_AUTOMATICO && (horas === null || horas > HORAS_PARA_CONSIDERAR_ATRASADO),
   };
 }
 
