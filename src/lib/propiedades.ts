@@ -25,6 +25,14 @@ export const ESTADO_LABEL: Record<ListingStatus, string> = Object.fromEntries(
 // con una etiqueta, para que se vea que hay movimiento.
 export const ESTADOS_NO_PUBLICABLES: ListingStatus[] = ["VENDIDA", "ALQUILADA", "SUSPENDIDA"];
 
+// La publicación en el sitio sigue al estado comercial: Disponible o
+// Reservada = publicada; Vendida, Alquilada o Suspendida = fuera del
+// sitio. No hay un "publicar" aparte: para sacar del sitio una ficha que
+// sigue en cartera se la pasa a Suspendida.
+export function publicadaSegunEstado(status: ListingStatus): boolean {
+  return !ESTADOS_NO_PUBLICABLES.includes(status);
+}
+
 export const ORIGEN_LABEL: Record<ListingOrigin, string> = {
   ADINCO: "Adinco",
   PROPIA: "Propia",

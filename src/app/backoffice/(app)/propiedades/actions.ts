@@ -9,7 +9,7 @@ import { optionalDecimal, optionalInt, optionalStr, requiredStr } from "@/lib/fo
 import { normalizeForSearch } from "@/lib/search-text";
 import { resolveClientOptional } from "@/lib/backoffice-resolvers";
 import { PROPERTY_TYPES } from "@/lib/property-types";
-import { ESTADOS, ESTADOS_NO_PUBLICABLES, MONEDAS, OPERACIONES, siguienteCodigoPropio } from "@/lib/propiedades";
+import { ESTADOS, MONEDAS, OPERACIONES, publicadaSegunEstado, siguienteCodigoPropio } from "@/lib/propiedades";
 import {
   AGUA_A_CARGO_DE,
   AMENITIES_EDIFICIO,
@@ -33,7 +33,9 @@ import type { ListingStatus } from "@/generated/prisma/client";
 // en una ficha de origen ADINCO solo se editan los datos internos
 // (estado, captador, notas); lo publicado (precio, descripción, fotos,
 // publicar o no) se sigue manejando en Adinco, porque el próximo sync lo
-// pisaría. Las fichas PROPIA se editan completas.
+// pisaría. Las fichas PROPIA se editan completas. Estar publicada en el
+// sitio no se elige aparte: sigue al estado comercial (ver
+// publicadaSegunEstado en lib/propiedades.ts).
 
 function revalidarFicha(id: number) {
   revalidatePath("/backoffice/propiedades");
@@ -51,6 +53,16 @@ async function fichaPropia(id: number) {
     throw new Error("Esta ficha viene de Adinco: sus datos publicados se editan en Adinco hasta el corte.");
   }
   return listing;
+}
+
+// Publicar en el sitio sigue siendo un permiso aparte: quien solo edita
+// fichas no puede dejar una publicada (pasarla a Disponible o Reservada).
+function exigirPermisoPublicar(profile: { permissions: string[] }) {
+  if (!profile.permissions.includes("propiedades.publicar")) {
+    throw new Error(
+      "Disponible o Reservada la publica en el sitio, y no tenés permiso para publicar. Dejala Suspendida y pedile a quien tenga el permiso que la pase a Disponible."
+    );
+  }
 }
 
 function estadoDe(formData: FormData): ListingStatus {
@@ -84,12 +96,22 @@ export async function buscarClientesPropiedades(query: string) {
 // --- Datos internos (cualquier origen) ---------------------------------
 
 export const actualizarDatosInternos = conAviso(async function actualizarDatosInternos(id: number, formData: FormData) {
-  await requirePermission("propiedades.editar");
-  const actual = await withRetry(() => prisma.listing.findUnique({ where: { id }, select: { status: true } }));
+  const profile = await requirePermission("propiedades.editar");
+  const actual = await withRetry(() =>
+    prisma.listing.findUnique({ where: { id }, select: { status: true, origin: true, isActive: true } })
+  );
   if (!actual) throw new Error("La propiedad ya no existe.");
 
   const status = estadoDe(formData);
   const cambiaEstado = status !== actual.status;
+
+  // La publicación sigue al estado (publicadaSegunEstado). En las propias
+  // se aplica en cada guardado, así una ficha Disponible nunca queda fuera
+  // del sitio. En las de Adinco, solo cuando alguien cambia el estado: una
+  // que dejó de venir en el feed quedó sin publicar aunque diga
+  // Disponible, y guardar una nota no tiene que volver a publicarla.
+  const isActive = actual.origin === "PROPIA" || cambiaEstado ? publicadaSegunEstado(status) : actual.isActive;
+  if (isActive && !actual.isActive) exigirPermisoPublicar(profile);
 
   await withRetry(() =>
     prisma.$transaction(async (tx) => {
@@ -105,11 +127,7 @@ export const actualizarDatosInternos = conAviso(async function actualizarDatosIn
           captadorAgentId: optionalStr(formData.get("captadorAgentId")),
           ownerClientId,
           internalNotes: optionalStr(formData.get("internalNotes")),
-          // Vendida, alquilada o suspendida sale del sitio en el acto. Volver
-          // a disponible no la publica sola: en las propias se publica a
-          // mano, y en las de Adinco vuelve con el próximo sync si sigue
-          // vigente allá.
-          ...(ESTADOS_NO_PUBLICABLES.includes(status) ? { isActive: false } : {}),
+          isActive,
         },
       });
     })
@@ -246,6 +264,9 @@ export const crearPropiedad = conAvisoDato(async function crearPropiedad(formDat
   const datos = datosPublicados(formData);
   const videos = videosDe(formData);
   const captadorAgentId = optionalStr(formData.get("captadorAgentId"));
+  const status = estadoDe(formData);
+  const isActive = publicadaSegunEstado(status);
+  if (isActive) exigirPermisoPublicar(profile);
 
   const creada = await withRetry(() =>
     prisma.$transaction(
@@ -260,10 +281,11 @@ export const crearPropiedad = conAvisoDato(async function crearPropiedad(formDat
             // nunca viene en el XML, pero la columna es obligatoria y única.
             externalId: `propia-${code}`,
             origin: "PROPIA",
-            status: "DISPONIBLE",
-            // Nace sin publicar: se publica cuando tiene fotos y datos
-            // revisados (acción publicarPropiedad).
-            isActive: false,
+            status,
+            // Disponible o Reservada nace publicada; para cargarla sin
+            // publicar todavía, se elige Suspendida.
+            statusChangedAt: new Date(),
+            isActive,
             captadorAgentId,
             ownerClientId,
             internalNotes: optionalStr(formData.get("internalNotes")),
@@ -278,7 +300,8 @@ export const crearPropiedad = conAvisoDato(async function crearPropiedad(formDat
       { timeout: 20000, maxWait: 10000 }
     )
   );
-  revalidatePath("/backoffice/propiedades");
+  if (isActive) revalidarFicha(creada.id);
+  else revalidatePath("/backoffice/propiedades");
   return creada.id;
 });
 
@@ -300,16 +323,6 @@ export const actualizarPublicacion = conAviso(async function actualizarPublicaci
   revalidarFicha(id);
 });
 
-export const publicarPropiedad = conAviso(async function publicarPropiedad(id: number, publicar: boolean) {
-  await requirePermission("propiedades.publicar");
-  const listing = await fichaPropia(id);
-  if (publicar && ESTADOS_NO_PUBLICABLES.includes(listing.status)) {
-    throw new Error("Una propiedad vendida, alquilada o suspendida no se puede publicar. Cambiá primero el estado.");
-  }
-  await withRetry(() => prisma.listing.update({ where: { id }, data: { isActive: publicar } }));
-  revalidarFicha(id);
-});
-
 // Pasa una ficha de Adinco a propia: desde ahí el sync deja de
 // actualizarla y se edita completa desde acá. Es el paso del corte; antes
 // de eso sirve para probar. Las fotos que todavía no se copiaron a
@@ -321,7 +334,7 @@ export const convertirAPropia = conAviso(async function convertirAPropia(id: num
   const listing = await withRetry(() =>
     prisma.listing.findUnique({
       where: { id },
-      select: { origin: true, _count: { select: { images: { where: { storagePath: { not: null } } } } } },
+      select: { origin: true, status: true, _count: { select: { images: { where: { storagePath: { not: null } } } } } },
     })
   );
   if (!listing) throw new Error("La propiedad ya no existe.");
@@ -334,7 +347,9 @@ export const convertirAPropia = conAviso(async function convertirAPropia(id: num
       // Las fotos que no entraron en el tope de copias apuntan a Adinco:
       // en una ficha propia se borran para no depender de su CDN.
       prisma.listingImage.deleteMany({ where: { listingId: id, storagePath: null } }),
-      prisma.listing.update({ where: { id }, data: { origin: "PROPIA" } }),
+      // Desde que es propia, la publicación sigue a su estado como en
+      // cualquier otra propia (publicadaSegunEstado).
+      prisma.listing.update({ where: { id }, data: { origin: "PROPIA", isActive: publicadaSegunEstado(listing.status) } }),
     ])
   );
   revalidarFicha(id);
