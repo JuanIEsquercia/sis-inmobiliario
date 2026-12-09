@@ -19,6 +19,7 @@ import { AgentSelect } from "@/components/backoffice/AgentSelect";
 import { SubmitButton } from "@/components/backoffice/SubmitButton";
 import { EstadoPropiedadBadge } from "@/components/backoffice/EstadoPropiedadBadge";
 import { PropiedadFotos } from "@/components/backoffice/PropiedadFotos";
+import { EliminarPropiedadButton } from "@/components/backoffice/EliminarPropiedadButton";
 import { PropiedadPublicacionFields } from "@/components/backoffice/PropiedadPublicacionFields";
 import { actualizarDatosInternos, actualizarPublicacion, convertirAPropia } from "../actions";
 
@@ -260,6 +261,21 @@ export default async function PropiedadPage({ params, searchParams }: PageProps)
           <ActionForm action={convertirAPropia.bind(null, p.id)} mensajeExito="Ahora es una ficha propia" className="mt-3">
             <SubmitButton className={botonSecundario}>Pasar a propia</SubmitButton>
           </ActionForm>
+        </details>
+      )}
+
+      {/* Solo ADMIN (eliminarPropiedad lo vuelve a validar): para fichas
+          cargadas por error, sin operaciones, visitas ni pedidos. */}
+      {profile.role === "ADMIN" && (
+        <details className="mt-8 rounded-lg border border-destructive/30 p-3 text-sm">
+          <summary className="cursor-pointer font-medium text-destructive">Eliminar ficha</summary>
+          <p className="mt-2 text-xs text-muted">
+            Solo para fichas cargadas por error (duplicadas o de prueba). Se borra con sus fotos y no se puede deshacer. Si
+            tiene operaciones, contratos, visitas o pedidos, no se puede: para sacarla del sitio, pasala a Suspendida.
+          </p>
+          <div className="mt-3">
+            <EliminarPropiedadButton listingId={p.id} codigo={p.code} />
+          </div>
         </details>
       )}
     </div>
