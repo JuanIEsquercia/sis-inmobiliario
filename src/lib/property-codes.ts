@@ -36,6 +36,27 @@ export function codigoDeUnidad(codigoFicha: string, unidad: string): string {
   return `${base}${SEPARADOR_UNIDAD}${detalle}`;
 }
 
+// Qué códigos guardados corresponden a un número buscado ("4"), para los
+// buscadores del backoffice. Además del código exacto entran:
+//   - las unidades de esa ficha: "4/Lote 2 Mz 3" (loteos y desarrollos).
+//     Sin esto, buscar "4" no traía ningún contrato del loteo, porque
+//     todos están sobre una unidad y ninguno tiene el código "4" a secas;
+//   - la forma del panel de Adinco: "GARC1-4" (ver normalizarCodigo).
+// No entra "14" ni "40": un número corto no se busca "adentro" del código.
+// Cada condición va como objeto de filtro de Prisma sobre el texto del
+// código (sin depender de Prisma acá, para poder probarlo sin base).
+export type CondicionCodigo = { equals: string } | { startsWith: string } | { endsWith: string };
+
+export function condicionesDeCodigo(buscado: string): CondicionCodigo[] {
+  const codigo = normalizarCodigo(buscado);
+  if (!codigo) return [];
+  return [
+    { equals: codigo },
+    { startsWith: `${codigo}${SEPARADOR_UNIDAD}` },
+    { endsWith: `-${codigo}` },
+  ];
+}
+
 // La unidad dentro de la ficha ("Lote 2 Mz 3"), o null si el código es de
 // una propiedad entera.
 export function unidadDelCodigo(codigo: string | null | undefined): string | null {
