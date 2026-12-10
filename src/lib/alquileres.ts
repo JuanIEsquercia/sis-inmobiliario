@@ -3,6 +3,7 @@ import { withRetry } from "@/lib/db-retry";
 import type { Prisma } from "@/generated/prisma/client";
 import { contractGroupWhere, type ContractGroupScope } from "@/lib/auth";
 import { addMonths } from "@/lib/meses";
+import { condicionesDeCodigo } from "@/lib/property-codes";
 
 // addMonths vive en lib/meses.ts (módulo puro, sin base) para poder
 // usarlo desde los cálculos de índices y sus tests; se reexporta acá
@@ -53,7 +54,11 @@ export function contractSearchWhere(query?: string): Prisma.ContractWhereInput |
 
       const c = { contains: t, mode: "insensitive" as const };
       if (esNumero) {
-        const or: Prisma.ContractWhereInput[] = [{ unit: { propertyCode: { equals: t, mode: "insensitive" } } }];
+        // Código de propiedad: el exacto y también las unidades de esa
+        // ficha ("4" trae "4/Lote 2 Mz 3") — ver condicionesDeCodigo.
+        const or: Prisma.ContractWhereInput[] = condicionesDeCodigo(t).map((condicion) => ({
+          unit: { propertyCode: { ...condicion, mode: "insensitive" as const } },
+        }));
         if (Number(t) <= MAX_INT) or.push({ id: Number(t) });
         if (t.length >= 3) or.push({ unit: { address: c } });
         if (t.length >= 6) or.push({ tenant: { docId: c } }, { owner: { docId: c } });

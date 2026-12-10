@@ -3,7 +3,7 @@
 // Uso: npm test
 import assert from "node:assert/strict";
 import * as R from "../../src/lib/visit-rules";
-import { normalizarCodigo, codigoMaximo, codigoDeUnidad, unidadDelCodigo } from "../../src/lib/property-codes";
+import { normalizarCodigo, codigoMaximo, codigoDeUnidad, unidadDelCodigo, condicionesDeCodigo } from "../../src/lib/property-codes";
 import { clasificarCaracteristicas } from "../../src/lib/property-features";
 import * as P from "../../src/lib/planilla-adinco";
 import { compararDirecciones } from "../../src/lib/vinculacion";
@@ -393,4 +393,21 @@ t("resaltar: la pestaña de origen dentro de la misma sección", () => {
   assert.equal(N.rutaParaResaltar("/backoffice/administraciones/5", "/backoffice/clientes/3"), "/backoffice/administraciones/5");
   assert.equal(N.rutaParaResaltar(liq, null), liq);
 });
+
+// Buscador de Administraciones: "4" tiene que traer las unidades del loteo 4.
+const coincide = (buscado: string, guardado: string) =>
+  condicionesDeCodigo(buscado).some((c) =>
+    "equals" in c ? guardado.toLowerCase() === c.equals.toLowerCase()
+    : "startsWith" in c ? guardado.toLowerCase().startsWith(c.startsWith.toLowerCase())
+    : guardado.toLowerCase().endsWith(c.endsWith.toLowerCase())
+  );
+t("buscar código: exacto", () => assert.ok(coincide("315", "315")));
+t("buscar código: unidad de loteo", () => { assert.ok(coincide("4", "4/Lote 2 Mz 3")); assert.ok(coincide("315", "315/9° B")); });
+t("buscar código: forma del panel de Adinco", () => assert.ok(coincide("4", "GARC1-4")));
+t("buscar código: no trae otros números", () => {
+  assert.ok(!coincide("4", "14")); assert.ok(!coincide("4", "40")); assert.ok(!coincide("4", "40/Lote 1"));
+  assert.ok(!coincide("4", "GARC1-14")); assert.ok(!coincide("31", "315"));
+});
+t("buscar código: sin número no arma condiciones", () => assert.deepEqual(condicionesDeCodigo("lote"), []));
+
 console.log(`\n${n} pruebas OK`);
