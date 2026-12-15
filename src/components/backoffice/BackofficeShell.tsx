@@ -57,19 +57,11 @@ export function BackofficeShell({ profile, alertsSlot, children }: BackofficeShe
       <div className="flex min-h-full flex-1 flex-col">
         {/* Header Responsivo */}
         <header className="print:hidden sticky top-0 z-40 flex items-center justify-between gap-2 border-b border-border/60 bg-background/85 backdrop-blur-md px-3 py-2.5 sm:px-6 sm:py-3 shadow-xs">
+          {/* Sin hamburguesa arriba: en pantallas chicas el menú se abre
+              solo desde el botón "Menú" de la barra de abajo. Antes había
+              dos botones que hacían lo mismo, y el de abajo es el que queda
+              a mano del pulgar en el celular. */}
           <div className="text-sm font-semibold tracking-tight text-foreground flex items-center gap-2 min-w-0">
-            {/* Botón Hamburguesa en Mobile y Tablet (< lg) */}
-            <button
-              type="button"
-              onClick={() => setIsSidebarOpen(true)}
-              className="lg:hidden flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-muted hover:text-foreground hover:bg-surface/80 border border-border/50 cursor-pointer transition-colors"
-              aria-label="Abrir menú"
-            >
-              <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.2">
-                <path strokeLinecap="round" strokeLinejoin="round" d="M4 6h16M4 12h16M4 18h16" />
-              </svg>
-            </button>
-
             <span className="h-2 w-2 rounded-full bg-accent animate-pulse shrink-0" />
             <span className="text-xs sm:text-sm font-bold tracking-tight text-foreground truncate">Backoffice</span>
             <span className="text-muted/50 font-normal hidden md:inline">|</span>
@@ -171,6 +163,7 @@ export function BackofficeShell({ profile, alertsSlot, children }: BackofficeShe
             <button
               type="button"
               onClick={() => setIsSidebarOpen(true)}
+              aria-expanded={isSidebarOpen}
               className="flex min-w-[3.75rem] flex-col items-center gap-0.5 rounded-xl px-2 py-1.5 text-[10px] font-semibold text-muted hover:text-foreground cursor-pointer transition-colors"
             >
               <span className="flex h-7 w-11 items-center justify-center rounded-full">
