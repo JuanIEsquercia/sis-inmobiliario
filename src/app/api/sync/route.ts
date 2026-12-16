@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { revalidatePath } from "next/cache";
 import { timingSafeEqual } from "crypto";
 import { runSync, SYNC_ADINCO_APAGADO, SYNC_ADINCO_AUTOMATICO } from "@/lib/sync";
+import { copiarFotosPendientes } from "@/lib/property-image-copy";
 
 // El sync completo de los ~150 avisos tardó 26,5 s la vez que hubo que
 // recuperar 23 días de atraso (137 avisos cambiados). El día a día es
@@ -45,7 +46,22 @@ async function ejecutar(force: boolean) {
       revalidatePath("/");
     }
 
-    return NextResponse.json(result);
+    // Igual que el botón del backoffice: las fotos que siguen en Adinco
+    // se copian a nuestro Storage. Si falla, el sync ya quedó hecho y se
+    // reintenta en la próxima corrida.
+    let fotos: Awaited<ReturnType<typeof copiarFotosPendientes>> | { error: string };
+    try {
+      fotos = await copiarFotosPendientes();
+      if (fotos.copiadas > 0) {
+        revalidatePath("/");
+        revalidatePath("/propiedades");
+        revalidatePath("/propiedades/[id]", "page");
+      }
+    } catch (err) {
+      fotos = { error: err instanceof Error ? err.message : String(err) };
+    }
+
+    return NextResponse.json({ ...result, fotos });
   } catch (err) {
     return NextResponse.json(
       { error: err instanceof Error ? err.message : "Error desconocido" },

@@ -9,6 +9,7 @@ import { requirePermission } from "@/lib/auth";
 import { uploadPartnerLogo, deletePartnerLogo } from "@/lib/supabase/storage";
 import { optionalInt, optionalStr, requiredStr } from "@/lib/form-utils";
 import { runSync, SYNC_ADINCO_APAGADO } from "@/lib/sync";
+import { copiarFotosPendientes, type ResultadoPendientes } from "@/lib/property-image-copy";
 import type { ActionResult } from "@/app/backoffice/(app)/usuarios/actions";
 
 export const crearMarca = conAviso(async function crearMarca(formData: FormData) {
@@ -92,14 +93,26 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
   try {
     const r = await runSync();
 
+    // Después de cada sync (haya traído algo o no) se copian a nuestro
+    // Storage las fotos que siguen en Adinco: las de las propiedades
+    // recién entradas y las que hayan fallado en una corrida anterior.
+    const fotos = await copiarFotosConAviso();
+    if (fotos.copiadas > 0) {
+      revalidatePath("/");
+      revalidatePath("/propiedades");
+      revalidatePath("/propiedades/[id]", "page");
+    }
+
     const archivo = r.feedLastModified ? formatDateTime(r.feedLastModified) : null;
 
     if (r.skippedUnchanged) {
       return {
         ok: true,
-        message: archivo
-          ? `Adinco todavía no regeneró su archivo: sigue siendo el del ${archivo}, así que no había nada nuevo para traer. Lo que se cargó en Adinco después de esa hora va a entrar cuando Adinco lo actualice: volvé a probar más tarde.`
-          : "Adinco todavía no regeneró su archivo desde la última sincronización, así que no había nada nuevo para traer. Los cambios recientes en Adinco van a entrar cuando Adinco lo actualice.",
+        message:
+          (archivo
+            ? `Adinco todavía no regeneró su archivo: sigue siendo el del ${archivo}, así que no había nada nuevo para traer. Lo que se cargó en Adinco después de esa hora va a entrar cuando Adinco lo actualice: volvé a probar más tarde.`
+            : "Adinco todavía no regeneró su archivo desde la última sincronización, así que no había nada nuevo para traer. Los cambios recientes en Adinco van a entrar cuando Adinco lo actualice.") +
+          fotos.texto,
       };
     }
 
@@ -126,9 +139,28 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
       ok: true,
       message: `Listo: ${partes.join(", ")}${errores}${repetidos}. Tardó ${Math.round(r.durationMs / 1000)}s.${
         archivo ? ` Archivo de Adinco del ${archivo}.` : ""
-      }`,
+      }${fotos.texto}`,
     };
   } catch (err) {
     return { ok: false, error: err instanceof Error ? err.message : "No se pudo sincronizar" };
   }
+}
+
+// Copia las fotos pendientes y arma la frase para el cartel del botón.
+// Nunca tira: si la copia falla, el sync ya quedó hecho y se informa igual;
+// las fotos siguen mostrándose desde Adinco y la próxima vez se reintentan.
+async function copiarFotosConAviso(): Promise<{ copiadas: number; texto: string }> {
+  let r: ResultadoPendientes;
+  try {
+    r = await copiarFotosPendientes();
+  } catch (err) {
+    const motivo = err instanceof Error ? err.message : String(err);
+    return { copiadas: 0, texto: ` · No se pudieron copiar las fotos a nuestro almacenamiento (${motivo}); se reintenta en la próxima sincronización.` };
+  }
+  if (r.propiedades === 0 && r.propiedadesQueFaltan === 0) return { copiadas: 0, texto: "" };
+
+  let texto = ` · Fotos guardadas en nuestro almacenamiento: ${r.copiadas} de ${r.propiedades} propiedad${r.propiedades === 1 ? "" : "es"}.`;
+  if (r.errores.length > 0) texto += ` ${r.errores.length} no se pudieron copiar; se reintentan en la próxima sincronización.`;
+  if (r.propiedadesQueFaltan > 0) texto += ` Quedan ${r.propiedadesQueFaltan} propiedad(es) con fotos por copiar: volvé a sincronizar.`;
+  return { copiadas: r.copiadas, texto };
 }
