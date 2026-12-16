@@ -1,6 +1,6 @@
 # Cambios de base de datos pendientes
 
-Lista de cambios en la base de datos que surgieron trabajando en ramas `claude/*` y que hay que aplicar **desde la sesión de Antigravity sobre `main`**, en la computadora principal.
+Lista de cambios en la base de datos que surgieron trabajando en ramas `claude/*` y que hay que aplicar **desde una sesión local** (Antigravity o Claude Code en la Mac o en la PC con Windows, con el `.env` de producción).
 
 Formato de cada entrada:
 

@@ -1,5 +1,9 @@
 # Respaldo semanal de producción
 
+> **Estado al 2026-12-16:** el respaldo semanal está instalado solo en la PC con Windows (tarea programada + Docker Desktop). Si esa PC no se prende, no hay respaldo. Desde la Mac todavía no corre: está pendiente decidir si se pasa a la Mac (con `pg_dump` instalado por Homebrew, sin Docker, guardando en OneDrive) o a un servicio en la nube que no dependa de ninguna computadora.
+>
+> Lo que dice abajo de OneDrive vale para la PC con Windows, donde el proyecto estaba dentro de OneDrive. En la Mac el clon está en `~/Proyectos`, **fuera** de OneDrive: su carpeta `respaldos/` no sube a la nube. Lo que se respalde desde la Mac hay que copiarlo a mano a una carpeta privada de OneDrive.
+
 Una vez por semana, los **viernes a las 13:00**, se hace un respaldo completo de producción. Si la PC está apagada a esa hora, el respaldo corre apenas se prende. El proceso solo lee producción: no cambia nada allá.
 
 ## Qué se respalda y dónde
