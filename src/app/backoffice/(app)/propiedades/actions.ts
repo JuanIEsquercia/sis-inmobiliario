@@ -23,6 +23,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { procesarFoto } from "@/lib/property-image-processing";
 import { asegurarBucketPropiedades, copiarFotosDeListing } from "@/lib/property-image-copy";
 import { parseFeed } from "@/lib/feed";
+import { planFotosDesdeAdinco } from "@/lib/fotos-adinco";
 import type { ActionResult } from "@/app/backoffice/(app)/usuarios/actions";
 import {
   MAX_FOTOS_POR_PROPIEDAD,
@@ -375,22 +376,26 @@ export const convertirAPropia = conAviso(async function convertirAPropia(id: num
 
 // --- Fotos (solo fichas propias) ---------------------------------------
 
-// "Traer fotos de Adinco" de una ficha propia que vino de Adinco.
+// "Actualizar fotos desde Adinco" de una ficha propia que vino de Adinco.
 //
-// Caso real (código 393): el aviso entró desde Adinco cuando todavía no
-// tenía fotos, el corte lo pasó a propia y las fotos se cargaron en Adinco
-// después. Como es propia, el sync ya no la toca y esas fotos no entraban
-// por ningún lado.
+// Dos casos reales:
+//   - código 393: el aviso entró desde Adinco sin fotos, el corte lo pasó a
+//     propia y las fotos se cargaron en Adinco después;
+//   - fotos cambiadas en Adinco en propiedades que ya tenían fotos.
+// Como son propias, el sync ya no las toca y esos cambios no entraban.
 //
 // Busca el aviso en el archivo de Adinco por su id original (externalId,
-// que la ficha conserva desde el corte), suma las fotos que la ficha no
-// tiene y las copia a nuestro Storage. No toca ningún otro dato. Respeta
-// el tope de fotos por propiedad. Lo que no se pueda copiar se quita: una
-// ficha propia no depende del CDN de Adinco (mismo criterio que
-// convertirAPropia).
+// que la ficha conserva desde el corte) y deja las fotos iguales a las de
+// Adinco (ver planFotosDesdeAdinco): suma las nuevas, quita las que Adinco
+// ya no tiene y conserva las subidas a mano en el sistema. No toca ningún
+// otro dato de la ficha.
+//
+// Orden de seguridad: primero se copian las nuevas a nuestro Storage; las
+// viejas se quitan recién si entró al menos una nueva (o si no había nada
+// para agregar). Si Adinco no tiene fotos en el aviso, no se quita nada.
 //
 // Firma (estado previo, formData) para FormWithFeedback: el mensaje dice
-// cuántas fotos entraron.
+// qué cambió.
 export async function traerFotosDeAdinco(
   id: number,
   _prev: ActionResult | null,
@@ -404,7 +409,7 @@ export async function traerFotosDeAdinco(
     const ficha = await withRetry(() =>
       prisma.listing.findUnique({
         where: { id },
-        select: { origin: true, externalId: true, images: { select: { url: true, sortOrder: true } } },
+        select: { origin: true, externalId: true, images: { select: { id: true, url: true, storagePath: true } } },
       })
     );
     if (!ficha) return { ok: false, error: "La propiedad ya no existe." };
@@ -413,11 +418,6 @@ export async function traerFotosDeAdinco(
     }
     if (ficha.externalId.startsWith("propia-")) {
       return { ok: false, error: "Esta ficha se cargó en el sistema: no tiene un aviso en Adinco del que traer fotos." };
-    }
-
-    const lugar = MAX_FOTOS_POR_PROPIEDAD - ficha.images.length;
-    if (lugar <= 0) {
-      return { ok: false, error: `Ya tiene ${MAX_FOTOS_POR_PROPIEDAD} fotos, el máximo. Eliminá alguna para traer otras.` };
     }
 
     const feedUrl = process.env.ADINCO_FEED_URL;
@@ -431,63 +431,75 @@ export async function traerFotosDeAdinco(
         error: "El aviso ya no está en el archivo de Adinco (o todavía no se regeneró). Si las fotos se cargaron hace poco, probá más tarde.",
       };
     }
-
-    // Destacada primero; solo las que la ficha no tiene, y hasta el tope.
-    const yaTiene = new Set(ficha.images.map((i) => i.url));
-    const nuevas = [...aviso.images]
-      .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.sortOrder - b.sortOrder)
-      .filter((img) => !yaTiene.has(img.url))
-      .slice(0, lugar);
-    if (nuevas.length === 0) {
+    if (aviso.images.length === 0) {
       return {
         ok: true,
-        message:
-          aviso.images.length === 0
-            ? "El aviso en Adinco todavía no tiene fotos en su archivo. Si se cargaron hace poco, probá más tarde."
-            : "La ficha ya tiene todas las fotos del aviso de Adinco.",
+        message: "El aviso en Adinco no tiene fotos en su archivo: no se cambió nada. Si se cargaron hace poco, probá más tarde.",
       };
     }
 
-    const sinFotos = ficha.images.length === 0;
-    const desde = ficha.images.reduce((max, i) => Math.max(max, i.sortOrder), -1) + 1;
-    await withRetry(() =>
-      prisma.listingImage.createMany({
-        data: nuevas.map((img, i) => ({
-          listingId: id,
-          url: img.url,
-          // Si la ficha no tenía fotos, la primera pasa a ser la destacada.
-          isFeatured: sinFotos && i === 0,
-          sortOrder: desde + i,
-        })),
-      })
+    const plan = planFotosDesdeAdinco(ficha.images, aviso.images, MAX_FOTOS_POR_PROPIEDAD);
+    if (plan.alDia) return { ok: true, message: "Las fotos ya están iguales a las del aviso de Adinco." };
+
+    // 1) Agregar y copiar las nuevas.
+    let entraron = 0;
+    let fallaron = 0;
+    let motivo: string | undefined;
+    if (plan.agregar.length > 0) {
+      await withRetry(() =>
+        prisma.listingImage.createMany({
+          data: plan.agregar.map((url, i) => ({ listingId: id, url, isFeatured: false, sortOrder: 1000 + i })),
+        })
+      );
+      const admin = createAdminClient();
+      await asegurarBucketPropiedades(admin);
+      const copia = await copiarFotosDeListing(id, admin, { todas: true });
+      motivo = copia.errores[0]?.motivo;
+      // Las que no se pudieron copiar no quedan colgando de Adinco.
+      const { count } = await withRetry(() =>
+        prisma.listingImage.deleteMany({ where: { listingId: id, storagePath: null, url: { in: plan.agregar } } })
+      );
+      fallaron = count;
+      entraron = plan.agregar.length - count;
+      if (entraron === 0) {
+        revalidarFicha(id);
+        return {
+          ok: false,
+          error: `No se pudo copiar ninguna foto nueva (${motivo ?? "error desconocido"}): la ficha quedó como estaba. Probá de nuevo más tarde.`,
+        };
+      }
+    }
+
+    // 2) Quitar las de Adinco que ya no van (con sus archivos).
+    const aQuitar = ficha.images.filter((f) => plan.quitar.includes(f.id));
+    if (aQuitar.length > 0) {
+      await withRetry(() => prisma.listingImage.deleteMany({ where: { id: { in: aQuitar.map((f) => f.id) } } }));
+      for (const f of aQuitar) await borrarArchivos(f.storagePath);
+    }
+
+    // 3) Orden final: las de Adinco en su orden, después las subidas a mano.
+    const ahora = await withRetry(() =>
+      prisma.listingImage.findMany({ where: { listingId: id }, select: { id: true, url: true } })
     );
-
-    const admin = createAdminClient();
-    await asegurarBucketPropiedades(admin);
-    const copia = await copiarFotosDeListing(id, admin, { todas: true });
-
-    // Las que no se pudieron copiar no quedan colgando de Adinco.
-    const urlsNuevas = nuevas.map((n) => n.url);
-    const { count: quitadas } = await withRetry(() =>
-      prisma.listingImage.deleteMany({ where: { listingId: id, storagePath: null, url: { in: urlsNuevas } } })
-    );
-
-    revalidarFicha(id);
+    const idPorUrl = new Map(ahora.map((f) => [f.url, f.id]));
+    const existentes = new Set(ahora.map((f) => f.id));
+    const idsEnOrden = plan.orden
+      .map((o) => ("id" in o ? o.id : idPorUrl.get(o.url)))
+      .filter((x): x is number => x !== undefined && existentes.has(x));
+    await renumerar(id, idsEnOrden);
     revalidatePath("/propiedades");
 
-    const entraron = nuevas.length - quitadas;
-    if (entraron === 0) {
-      return { ok: false, error: `No se pudo copiar ninguna foto (${copia.errores[0]?.motivo ?? "error desconocido"}). Probá de nuevo más tarde.` };
-    }
+    const partes = [
+      entraron > 0 && `${entraron} foto${entraron === 1 ? "" : "s"} nueva${entraron === 1 ? "" : "s"}`,
+      aQuitar.length > 0 && `${aQuitar.length} quitada${aQuitar.length === 1 ? "" : "s"} porque ya no está${aQuitar.length === 1 ? "" : "n"} en Adinco`,
+    ].filter(Boolean);
     return {
       ok: true,
-      message: `Listo: ${entraron} foto${entraron === 1 ? "" : "s"} traída${entraron === 1 ? "" : "s"} de Adinco.${
-        quitadas > 0 ? ` ${quitadas} no se pudieron copiar; probá de nuevo más tarde.` : ""
-      }`,
+      message: `Listo: ${partes.join(", ")}.${fallaron > 0 ? ` ${fallaron} no se pudieron copiar; probá de nuevo más tarde.` : ""}`,
     };
   } catch (err) {
     console.error("[traerFotosDeAdinco]", err);
-    return { ok: false, error: "No se pudieron traer las fotos por un problema de conexión. Probá de nuevo." };
+    return { ok: false, error: "No se pudieron actualizar las fotos por un problema de conexión. Probá de nuevo." };
   }
 }
 
