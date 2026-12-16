@@ -1,6 +1,6 @@
 # Entorno local (prototipo de la migración de Adinco)
 
-Copia completa del sistema en la PC (base Postgres, login y Storage de Supabase) corriendo en Docker. Sirve para probar la migración de Adinco y los módulos nuevos sin tocar producción ni pagar planes.
+Copia completa del sistema en la computadora (base Postgres, login y Storage de Supabase) corriendo en Docker. Es opcional: solo hace falta para probar cambios sin tocar producción. Necesita Docker Desktop (en la Mac también). Sirve para probar la migración de Adinco y los módulos nuevos sin tocar producción ni pagar planes.
 
 ## Cómo se separa de producción
 

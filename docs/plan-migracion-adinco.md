@@ -240,10 +240,33 @@ Se trabaja primero en un **entorno local** (Supabase en Docker, ver `docs/entorn
 ### Después del corte (pedido el 2026-11-26)
 - Panel de datos del sitio: clics en cada propiedad, cuántas veces se compartió cada una y qué se busca (filtros y textos de búsqueda). El sitio hoy no tiene Vercel Web Analytics activado, así que tampoco hay datos de tráfico.
 
-### Pendiente antes de producción
-- La imagen para compartir en redes (`opengraph-image.tsx`) sigue usando la foto de Adinco: hay que darle una versión JPEG propia antes del corte.
-- El sync de producción tiene que copiar las fotos nuevas solo (hoy la copia es un script aparte).
-- Borrar del Storage las fotos que Adinco quite de un aviso.
+### Pendiente antes de producción (resuelto, ver abajo)
+- ~~La imagen para compartir en redes (`opengraph-image.tsx`) sigue usando la foto de Adinco~~: resuelto el 16/12 (PR #28).
+- ~~El sync de producción tiene que copiar las fotos nuevas solo~~: resuelto el 16/12 (PR #25).
+- ~~Borrar del Storage las fotos que Adinco quite de un aviso~~: medido el 16/12, no hace falta por ahora (ver abajo).
+
+## Estado al 2026-12-16
+
+### Corte hecho
+- Todas las fichas pasaron a origen `PROPIA` y se editan en el backoffice. En producción: 378 propias y 5 de Adinco (las que entraron después del corte: 410, 411, 412, 416 y 417).
+- El cron diario de Adinco está apagado: `vercel.json` ya no lo tiene y el GET de `/api/sync` responde "apagado". El sync corre solo con el botón **Sitio → Sincronizar ahora** (`SYNC_ADINCO_AUTOMATICO = false` en `src/lib/sync-config.ts`) y trae únicamente las propiedades nuevas que todavía se cargan en Adinco. Nunca toca las fichas propias.
+- Cuando nadie cargue más en Adinco: pasar a propias las fichas que hayan entrado así (`npm run pasar-a-propias` muestra qué haría; con `-- --aplicar --confirmar=<host>` lo aplica, y se niega si queda alguna foto sin copia), poner `SYNC_ADINCO_APAGADO = true` y recién ahí dar de baja Adinco.
+
+### Fotos
+- **Copia automática al sincronizar (PR #25):** después de cada sync, el botón (y `POST /api/sync`) copia a nuestro Storage toda foto que todavía apunte a Adinco, sin el tope de 8 (`copiarFotosPendientes` en `src/lib/property-image-copy.ts`). Lo pendiente se busca en la base, así que lo que falle se reintenta en el próximo sync. Ya funcionó en producción: la 417 cambió sus fotos en Adinco el 16/12 y las nuevas se copiaron solas.
+- **Copia de las 5 fichas posteriores al corte:** 40 fotos con `npm run copiar-fotos -- --todas` el 16/12. Desde entonces ninguna foto del sitio depende de Adinco.
+- **"Traer fotos de Adinco" en la ficha propia (PR #27):** para las fichas que pasaron a propias y a las que después se les cargaron fotos en Adinco (caso real: la 393). Busca el aviso por su id original, suma las que faltan hasta el tope de 8 y las copia.
+- **Imagen para compartir (PR #28):** la previsualización en WhatsApp y redes usa la foto principal de la ficha desde nuestro Storage, convertida a JPEG porque el motor de `ImageResponse` no lee WebP.
+- **Fotos sueltas en el Storage:** medidas el 16/12. 8.538 archivos (287 MB) para 2.843 fotos, y solo 3 fotos sueltas (0,8 MB), de la 417. No justifica una limpieza por ahora; se puede sumar más adelante, junto con el respaldo semanal.
+- Detalle visto: en las fichas con dirección aproximada, la placa que armaba Adinco tiene la dirección exacta impresa en la foto (por ejemplo, la 351 dice "España 1039"). No se corrige desde el código: habría que reemplazar esas fotos.
+
+### Descripciones
+- Marcadores `{precio}`, `{expensas}` y `{direccion}`, y control de precio al volver a publicar una ficha (PR #26). Ver `docs/descripciones.md`.
+
+### Falta para dar de baja Adinco
+- **Portales** (Zonaprop, Argenprop, MercadoLibre): decidir cómo se publica sin Adinco (Fase 3). Baja prioridad: traen menos del 15% de los clientes.
+- Que el equipo deje de cargar en Adinco, y el último paso a propias (ver "Corte hecho").
+- Sin verificar en esta revisión: si se resolvieron las 4 vinculaciones del Historial pendientes desde el 26/11 (4, 154, 162 y 383).
 
 ## Archivos clave
 - `src/lib/feed.ts` (parser, campos del XML), `src/lib/sync.ts` (sync y desactivación), `src/lib/adinco-images.ts` (tamaños de fotos), `src/lib/supabase/storage.ts` (subidas), `src/app/api/sync/route.ts`, `vercel.json` (cron), `prisma/schema.prisma` (`Listing`, `ListingImage`, `ListingVideo`, `Agency`; solo lectura desde esta sesión).
