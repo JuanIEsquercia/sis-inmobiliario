@@ -4,6 +4,8 @@ import { join } from "node:path";
 import { resolveListingParam } from "@/lib/listings";
 import { formatPrice, operationLabel, publicAddress } from "@/lib/format";
 import { SITE_NAME, SITE_URL } from "@/lib/seo";
+import { propertyImageSrc, visiblePropertyImages, type PropertyImageRef } from "@/lib/property-images";
+import sharp from "sharp";
 
 // Imagen de previsualización de UNA propiedad, la que se ve cuando un
 // agente comparte el link por WhatsApp, Instagram o Facebook.
@@ -53,6 +55,32 @@ const NEGRO = "#14110f";
 const ANCHO_FOTO = 505;
 const ANCHO_INFO = size.width - ANCHO_FOTO;
 
+// La foto principal de la ficha, lista para el lienzo: JPEG en data URI,
+// ya recortada a ANCHO_FOTO x 630.
+//
+// - Usa nuestra copia (Storage) y no el link de Adinco, que deja de
+//   funcionar cuando se dé de baja Adinco: los links compartidos se
+//   quedarían sin foto.
+// - Se convierte a JPEG porque satori (el motor de ImageResponse) no lee
+//   WebP, que es como se guarda la copia: con WebP la imagen sale sin
+//   foto ("Unsupported image type: image/webp", verificado).
+// - Si algo falla, null: la tarjeta se arma sin foto, con el panel de
+//   datos a lo ancho, en vez de romper la previsualización.
+async function fotoParaCompartir(img: PropertyImageRef | undefined): Promise<string | null> {
+  if (!img) return null;
+  try {
+    const res = await fetch(propertyImageSrc(img, "principal"), { signal: AbortSignal.timeout(8000) });
+    if (!res.ok) return null;
+    const jpeg = await sharp(Buffer.from(await res.arrayBuffer()))
+      .resize({ width: ANCHO_FOTO, height: size.height, fit: "cover", position: "centre" })
+      .jpeg({ quality: 82 })
+      .toBuffer();
+    return `data:image/jpeg;base64,${jpeg.toString("base64")}`;
+  } catch {
+    return null;
+  }
+}
+
 export default async function Image({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
 
@@ -93,7 +121,8 @@ export default async function Image({ params }: { params: Promise<{ id: string }
     );
   }
 
-  const foto = listing.images[0]?.url ?? null;
+  // La misma foto principal que muestra la ficha.
+  const foto = await fotoParaCompartir(visiblePropertyImages(listing.images)[0]);
   const precio = formatPrice(listing);
   const operacion = operationLabel(listing.operationType);
   const ubicacion = [publicAddress(listing), listing.city].filter(Boolean).join(" · ");
