@@ -10,7 +10,7 @@ import { optionalDecimal, optionalInt, optionalStr, requiredStr } from "@/lib/fo
 import { normalizeForSearch } from "@/lib/search-text";
 import { resolveClientOptional } from "@/lib/backoffice-resolvers";
 import { PROPERTY_TYPES } from "@/lib/property-types";
-import { ESTADOS, MONEDAS, OPERACIONES, publicadaSegunEstado, siguienteCodigoPropio } from "@/lib/propiedades";
+import { ESTADOS, ESTADOS_NO_PUBLICABLES, MONEDAS, OPERACIONES, publicadaSegunEstado, siguienteCodigoPropio } from "@/lib/propiedades";
 import {
   AGUA_A_CARGO_DE,
   AMENITIES_EDIFICIO,
@@ -99,12 +99,26 @@ export async function buscarClientesPropiedades(query: string) {
 export const actualizarDatosInternos = conAviso(async function actualizarDatosInternos(id: number, formData: FormData) {
   const profile = await requirePermission("propiedades.editar");
   const actual = await withRetry(() =>
-    prisma.listing.findUnique({ where: { id }, select: { status: true, origin: true, isActive: true } })
+    prisma.listing.findUnique({ where: { id }, select: { status: true, origin: true, isActive: true, priceCurrency: true } })
   );
   if (!actual) throw new Error("La propiedad ya no existe.");
 
   const status = estadoDe(formData);
   const cambiaEstado = status !== actual.status;
+
+  // Vuelve al sitio (de vendida, alquilada o suspendida a disponible o
+  // reservada): casi siempre con otro precio. Se exige confirmar que se
+  // revisó y, en las propias, se puede cargar el nuevo acá mismo. Ver
+  // EstadoComercialField.
+  const vuelveAlSitio = ESTADOS_NO_PUBLICABLES.includes(actual.status) && !ESTADOS_NO_PUBLICABLES.includes(status);
+  if (vuelveAlSitio && formData.get("precioRevisado") !== "on") {
+    throw new Error("Vuelve a publicarse en el sitio: revisá el precio y marcá \"Revisé el precio\".");
+  }
+  const precioNuevo = vuelveAlSitio && actual.origin === "PROPIA" ? optionalDecimal(formData.get("precioNuevo")) : null;
+  if (precioNuevo && Number(precioNuevo) <= 0) throw new Error("El precio nuevo tiene que ser mayor a cero.");
+  if (precioNuevo && !actual.priceCurrency) {
+    throw new Error("La ficha no tiene moneda cargada: cargá el precio desde Publicación.");
+  }
 
   // La publicación sigue al estado (publicadaSegunEstado). En las propias
   // se aplica en cada guardado, así una ficha Disponible nunca queda fuera
@@ -129,6 +143,7 @@ export const actualizarDatosInternos = conAviso(async function actualizarDatosIn
           ownerClientId,
           internalNotes: optionalStr(formData.get("internalNotes")),
           isActive,
+          ...(precioNuevo ? { priceAmount: precioNuevo, priceRaw: null, sourceUpdatedAt: new Date() } : {}),
         },
       });
     })

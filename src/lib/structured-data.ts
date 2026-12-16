@@ -10,6 +10,7 @@
 // Regla: solo datos que existen en la base o en lib/seo.ts. Nada
 // inventado (ni coordenadas de la oficina, ni rango de precios): un
 // dato estructurado falso es peor que uno ausente.
+import { completarDescripcion } from "@/lib/descripcion";
 import type { ListingCard, ListingDetail } from "@/lib/listings";
 import { operationLabel, publicAddress } from "@/lib/format";
 import { propertyImageSrc, visiblePropertyImages } from "@/lib/property-images";
@@ -140,7 +141,7 @@ export function listingJsonLd(listing: ListingDetail) {
     "@id": `${url}#listing`,
     url,
     name: displayTitle,
-    description: listing.description ?? undefined,
+    description: listing.description ? completarDescripcion(listing.description, listing) : undefined,
     // Las mismas fotos que muestra la ficha: la copia propia si existe.
     image: visiblePropertyImages(listing.images).map((img) => propertyImageSrc(img, "principal")),
     datePosted: listing.sourceUpdatedAt ?? undefined,

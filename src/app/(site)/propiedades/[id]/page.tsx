@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { completarDescripcion } from "@/lib/descripcion";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { Gallery } from "@/components/Gallery";
@@ -60,7 +61,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
   const title = buildListingTitle(displayTitle, opLabel, listing.city);
 
   const description = listing.description
-    ? truncateDescription(listing.description)
+    ? truncateDescription(completarDescripcion(listing.description, listing))
     : truncateDescription(
         `${listing.propertyType} en ${opLabel.toLowerCase()} en ${listing.city ?? "Corrientes"}${
           listing.rooms ? `, ${listing.rooms} dormitorios` : ""
@@ -374,7 +375,7 @@ function PropertyDetail({ listing }: { listing: ListingDetail }) {
                 <span>Descripción</span>
               </h2>
               <p className="whitespace-pre-line text-sm leading-relaxed text-muted font-normal">
-                {listing.description}
+                {completarDescripcion(listing.description, listing)}
               </p>
             </div>
           )}

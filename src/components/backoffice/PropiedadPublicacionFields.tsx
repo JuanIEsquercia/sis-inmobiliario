@@ -1,5 +1,6 @@
 import { PROPERTY_TYPES } from "@/lib/property-types";
 import { MONEDAS, OPERACIONES } from "@/lib/propiedades";
+import { DescripcionField } from "./DescripcionField";
 import {
   AGUA_A_CARGO_DE,
   AGUA_CALIENTE,
@@ -209,9 +210,7 @@ export function PropiedadPublicacionFields({ d = {} }: { d?: PublicacionDefaults
       <Casillas d={d} name="buildingAmenities" titulo="Amenities del edificio" opciones={AMENITIES_EDIFICIO} />
 
       <Seccion titulo="Descripción">
-        <Campo label="Descripción*" ancho={4}>
-          <textarea name="description" required rows={10} defaultValue={txt(d.description)} className="field" />
-        </Campo>
+        <DescripcionField defaultValue={txt(d.description)} />
       </Seccion>
 
       <Seccion titulo="Multimedia" nota="Las fotos se cargan en la sección Imágenes.">

@@ -1,5 +1,6 @@
 import { formatArea, formatPrice, operationLabel } from "@/lib/format";
 import { AGUA_A_CARGO_DE, A_CARGO_DE } from "@/lib/property-features";
+import { completarDescripcion, type DatosParaDescripcion } from "@/lib/descripcion";
 
 // Vista de solo lectura de la ficha completa (las secciones del
 // formulario de Adinco). Se usa en las fichas que vienen de Adinco, que
@@ -128,7 +129,11 @@ export function PropiedadResumen({ p }: { p: Ficha }) {
       <Lista titulo="Servicios del edificio" items={p.buildingServices} />
       <Lista titulo="Amenities del edificio" items={p.buildingAmenities} />
       <Lista titulo="Otros datos de Adinco" items={p.otherData} />
-      {Boolean(p.description) && <p className="whitespace-pre-line text-sm text-muted">{String(p.description)}</p>}
+      {Boolean(p.description) && (
+        <p className="whitespace-pre-line text-sm text-muted">
+          {completarDescripcion(String(p.description), p as unknown as DatosParaDescripcion)}
+        </p>
+      )}
       {Boolean(p.videos?.length || p.virtualTourUrl) && (
         <div className="flex flex-col gap-1 text-sm">
           {p.videos?.map((v) => (
