@@ -12,6 +12,7 @@ import * as E from "../../src/lib/eventos";
 import * as M from "../../src/lib/metricas-periodo";
 import * as I from "../../src/lib/indices";
 import * as N from "../../src/lib/navegacion";
+import * as D from "../../src/lib/descripcion";
 
 let n = 0;
 const t = (nombre: string, fn: () => void) => { fn(); n++; console.log("OK ", nombre); };
@@ -409,5 +410,86 @@ t("buscar código: no trae otros números", () => {
   assert.ok(!coincide("4", "GARC1-14")); assert.ok(!coincide("31", "315"));
 });
 t("buscar código: sin número no arma condiciones", () => assert.deepEqual(condicionesDeCodigo("lote"), []));
+
+// Marcadores en la descripción ({precio}, {expensas}, {direccion}).
+const ficha = (o: Partial<D.DatosParaDescripcion> = {}): D.DatosParaDescripcion => ({
+  priceAmount: "450000", priceCurrency: "ARS", priceRaw: null, hidePrice: false, expenses: null, expensesApproximate: false,
+  address: "España 1039", addressName: "España", addressNumber: "1039", showExactAddress: true, ...o,
+});
+t("descripción: {precio} en pesos y en dólares", () => {
+  assert.equal(D.completarDescripcion("Valor: {precio} + Servicios", ficha()), "Valor: $450.000 + Servicios");
+  assert.equal(D.completarDescripcion("Valor: {precio}", ficha({ priceAmount: "47000", priceCurrency: "USD" })), "Valor: USD 47.000");
+});
+t("descripción: [precio] y mayúsculas también", () => assert.equal(D.completarDescripcion("Valor: [ Precio ]", ficha()), "Valor: $450.000"));
+t("descripción: no publicar precio -> Consultar", () => assert.equal(D.completarDescripcion("Valor: {precio}", ficha({ hidePrice: true })), "Valor: Consultar"));
+t("descripción: expensas y dirección aproximada", () => {
+  assert.equal(D.completarDescripcion("Expensas: {expensas}", ficha({ expenses: "45000", expensesApproximate: true })), "Expensas: $45.000 aprox.");
+  assert.equal(D.completarDescripcion("Expensas: {expensas}", ficha()), "Expensas: Consultar");
+  assert.equal(D.completarDescripcion("Ubicación: {dirección}", ficha({ showExactAddress: false })), "Ubicación: España al 1000");
+});
+t("descripción: marcador desconocido queda igual", () => assert.equal(D.completarDescripcion("Hola {nombre}", ficha()), "Hola {nombre}"));
+t("descripción: detecta precios escritos", () => {
+  const p = D.preciosEscritos("Valor: $450.000 + Servicios\nNo tiene expensas\nUSD 47.000\nMedidas 20 x 13");
+  assert.deepEqual(p.map((x) => x.monto), [450000, 47000]);
+});
+t("descripción: propone {precio} en la línea de valor (precio viejo)", () => {
+  const r = D.proponerMarcadores("ALQUILA Monoambiente\nValor: $300.000 mas Agua y CSP\nNo se aceptan mascotas", ficha({ priceAmount: "335000" }));
+  assert.equal(r.texto, "ALQUILA Monoambiente\nValor: {precio} mas Agua y CSP\nNo se aceptan mascotas");
+  assert.equal(r.cambios.length, 1);
+  assert.equal(r.cambios[0].coincide, false);
+});
+t("descripción: monto suelto igual al precio", () => {
+  const r = D.proponerMarcadores("71 m²\n USD 47.000\nNo se financia", ficha({ priceAmount: "47000", priceCurrency: "USD" }));
+  assert.equal(r.texto, "71 m²\n {precio}\nNo se financia");
+  assert.equal(r.cambios[0].coincide, true);
+});
+t("descripción: no toca m², permuta ni seña", () => {
+  const texto = "VALOR DEL m2: USD 50\nAcepta permuta hasta el valor de usd 30.000\nSeña: USD 5.000";
+  const r = D.proponerMarcadores(texto, ficha({ priceAmount: "68000", priceCurrency: "USD" }));
+  assert.equal(r.texto, texto);
+  assert.equal(r.sinTocar.length, 2); // "USD 50" no llega a ser un monto
+});
+t("descripción: venta y alquiler, solo el que coincide", () => {
+  const texto = "Valor alquiler: $1.000.000 + servicios\nValor venta: USD 120.000";
+  const r = D.proponerMarcadores(texto, ficha({ priceAmount: "1000000" }));
+  assert.equal(r.texto, "Valor alquiler: {precio} + servicios\nValor venta: USD 120.000");
+  assert.equal(r.sinTocar.length, 1);
+});
+t("descripción: dos líneas de valor y ninguna coincide -> no toca", () => {
+  const texto = "Valor contado: USD 60.000\nValor financiado: USD 70.000";
+  const r = D.proponerMarcadores(texto, ficha({ priceAmount: "75000", priceCurrency: "USD" }));
+  assert.equal(r.texto, texto);
+});
+t("descripción: solo coincidentes no toca un precio distinto", () => {
+  const texto = "Valor financiado: USD 35.000";
+  const r = D.proponerMarcadores(texto, ficha({ priceAmount: "32000", priceCurrency: "USD" }), { soloCoincidentes: true });
+  assert.equal(r.texto, texto);
+  assert.equal(r.sinTocar.length, 1);
+});
+t("descripción: monto con moneda detrás no se come el espacio", () => {
+  const r = D.proponerMarcadores("Valor: 220.000 usd contado", ficha({ priceAmount: "220000", priceCurrency: "USD" }));
+  assert.equal(r.texto, "Valor: {precio} contado");
+});
+t("descripción: número mal tipeado no se toma a medias", () => {
+  const texto = "Valor alquiler: $700.0000 + agua";
+  assert.equal(D.proponerMarcadores(texto, ficha({ priceAmount: "700000" })).texto, texto);
+});
+t("descripción: USD$ va entero", () => {
+  const r = D.proponerMarcadores("Valor: USD$ 500.000", ficha({ priceAmount: "500000", priceCurrency: "USD" }));
+  assert.equal(r.texto, "Valor: {precio}");
+});
+t("descripción: alquiler + expensas en la misma línea", () => {
+  const r = D.proponerMarcadores("Alquiler: Usd 2.000 + expensas y servicios", ficha({ priceAmount: "2000", priceCurrency: "USD", expenses: "280000" }));
+  assert.equal(r.texto, "Alquiler: {precio} + expensas y servicios");
+});
+t("descripción: expensas distintas a la ficha quedan para revisar", () => {
+  const r = D.proponerMarcadores("Expensas: $18.000", ficha({ expenses: "45000" }));
+  assert.equal(r.texto, "Expensas: $18.000");
+  assert.equal(r.sinTocar.length, 1);
+});
+t("descripción: expensas escritas iguales a las de la ficha", () => {
+  const r = D.proponerMarcadores("Expensas: $45.000", ficha({ expenses: "45000" }));
+  assert.equal(r.texto, "Expensas: {expensas}");
+});
 
 console.log(`\n${n} pruebas OK`);

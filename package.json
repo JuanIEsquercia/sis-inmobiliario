@@ -36,6 +36,7 @@
     "foto-estados": "tsx scripts/foto-estados.ts",
     "restaurar-estados": "tsx scripts/restaurar-estados.ts",
     "pasar-a-propias": "tsx scripts/pasar-a-propias.ts",
+    "descripciones-marcadores": "tsx scripts/descripciones-marcadores.ts",
     "local:restaurar-estados": "node scripts/local/run.mjs tsx scripts/restaurar-estados.ts",
     "test": "tsx scripts/tests/reglas.test.ts"
   },

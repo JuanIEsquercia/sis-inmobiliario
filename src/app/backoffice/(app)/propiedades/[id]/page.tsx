@@ -4,7 +4,9 @@ import { destinoVolver } from "@/lib/navegacion";
 import { notFound } from "next/navigation";
 import { requirePermission } from "@/lib/auth";
 import { getAgents } from "@/lib/caja";
-import { ESTADOS, ORIGEN_LABEL, getPropiedadById } from "@/lib/propiedades";
+import { ESTADOS, ESTADOS_NO_PUBLICABLES, ORIGEN_LABEL, getPropiedadById } from "@/lib/propiedades";
+import { precioEnTexto, preciosEscritos } from "@/lib/descripcion";
+import { EstadoComercialField } from "@/components/backoffice/EstadoComercialField";
 import { formatDate, operationLabel } from "@/lib/format";
 import { PropiedadResumen } from "@/components/backoffice/PropiedadResumen";
 import { LlaveFields } from "@/components/backoffice/LlaveFields";
@@ -152,12 +154,15 @@ export default async function PropiedadPage({ params, searchParams }: PageProps)
           <h2 className="mb-3 text-base font-semibold text-foreground">Datos internos</h2>
           {canEditar ? (
             <ActionForm action={actualizarDatosInternos.bind(null, p.id)} mensajeExito="Datos guardados" className="flex flex-col gap-3">
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs text-muted">Estado comercial</span>
-                <select name="status" defaultValue={p.status} className="field">
-                  {ESTADOS.map((e) => <option key={e.value} value={e.value}>{e.label}</option>)}
-                </select>
-              </label>
+              <EstadoComercialField
+                estados={ESTADOS}
+                noPublicables={ESTADOS_NO_PUBLICABLES}
+                estadoActual={p.status}
+                precioActual={precioEnTexto(p)}
+                monedaActual={p.priceCurrency}
+                esPropia={esPropia}
+                descripcionConMontos={preciosEscritos(p.description ?? "").map((m) => m.texto)}
+              />
               <AgentSelect
                 agents={agents}
                 name="captadorAgentId"
