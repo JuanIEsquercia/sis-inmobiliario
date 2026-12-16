@@ -13,6 +13,7 @@ import * as M from "../../src/lib/metricas-periodo";
 import * as I from "../../src/lib/indices";
 import * as N from "../../src/lib/navegacion";
 import * as D from "../../src/lib/descripcion";
+import { planFotosDesdeAdinco } from "../../src/lib/fotos-adinco";
 
 let n = 0;
 const t = (nombre: string, fn: () => void) => { fn(); n++; console.log("OK ", nombre); };
@@ -490,6 +491,35 @@ t("descripción: expensas distintas a la ficha quedan para revisar", () => {
 t("descripción: expensas escritas iguales a las de la ficha", () => {
   const r = D.proponerMarcadores("Expensas: $45.000", ficha({ expenses: "45000" }));
   assert.equal(r.texto, "Expensas: {expensas}");
+});
+
+// Fotos desde Adinco
+const ST = "https://x.supabase.co/storage/v1/object/public/propiedades/a.webp";
+const fa = (url: string, sortOrder: number, isFeatured = false) => ({ url, sortOrder, isFeatured });
+t("fotos Adinco: ficha sin fotos trae todas, la destacada primero", () => {
+  const p = planFotosDesdeAdinco([], [fa("a1", 0), fa("a2", 1, true), fa("a3", 2)], 8);
+  assert.deepEqual(p.agregar, ["a2", "a1", "a3"]);
+  assert.deepEqual(p.quitar, []);
+});
+t("fotos Adinco: cambiadas allá se renuevan y se conservan las subidas a mano", () => {
+  const p = planFotosDesdeAdinco(
+    [{ id: 1, url: "viejo1" }, { id: 2, url: "a2" }, { id: 3, url: ST }],
+    [fa("a2", 0, true), fa("nuevo", 1)],
+    8
+  );
+  assert.deepEqual(p.agregar, ["nuevo"]);
+  assert.deepEqual(p.quitar, [1]);
+  assert.deepEqual(p.orden, [{ url: "a2" }, { url: "nuevo" }, { id: 3 }]);
+  assert.ok(!p.alDia);
+});
+t("fotos Adinco: iguales queda al día", () => {
+  const p = planFotosDesdeAdinco([{ id: 1, url: "a1" }, { id: 2, url: "a2" }], [fa("a1", 0, true), fa("a2", 1)], 8);
+  assert.ok(p.alDia);
+});
+t("fotos Adinco: el tope deja lugar a las subidas a mano", () => {
+  const manuales = Array.from({ length: 6 }, (_, i) => ({ id: 10 + i, url: `${ST}?${i}` }));
+  const p = planFotosDesdeAdinco(manuales, [fa("a1", 0), fa("a2", 1), fa("a3", 2)], 8);
+  assert.deepEqual(p.agregar, ["a1", "a2"]);
 });
 
 console.log(`\n${n} pruebas OK`);

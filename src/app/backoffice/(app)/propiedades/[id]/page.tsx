@@ -26,7 +26,7 @@ import { PropiedadPublicacionFields } from "@/components/backoffice/PropiedadPub
 import { actualizarDatosInternos, actualizarPublicacion, convertirAPropia, traerFotosDeAdinco } from "../actions";
 import { FormWithFeedback } from "@/components/backoffice/FormWithFeedback";
 
-// "Traer fotos de Adinco" baja el archivo de Adinco y copia las fotos
+// "Actualizar fotos desde Adinco" baja el archivo de Adinco y copia las fotos
 // dentro de la acción: necesita más tiempo que el estándar.
 export const maxDuration = 120;
 
@@ -131,18 +131,19 @@ export default async function PropiedadPage({ params, searchParams }: PageProps)
         <section className="lg:col-span-2">
           <h2 className="mb-3 text-base font-semibold text-foreground">Imágenes</h2>
           <PropiedadFotos listingId={p.id} fotos={fotos} editable={esPropia && canEditar} maximo={MAX_FOTOS_POR_PROPIEDAD} />
-          {/* Ficha propia que vino de Adinco (conserva el id del aviso): sus
-              fotos nuevas en Adinco ya no las trae el sync. */}
-          {esPropia && canEditar && !p.externalId.startsWith("propia-") && p.images.length < MAX_FOTOS_POR_PROPIEDAD && (
+          {/* Ficha propia que vino de Adinco (conserva el id del aviso): los
+              cambios de fotos en Adinco ya no los trae el sync. */}
+          {esPropia && canEditar && !p.externalId.startsWith("propia-") && (
             <div className="mt-3 rounded-lg border border-border p-3">
               <p className="mb-2 text-xs text-muted">
-                ¿Se cargaron fotos en Adinco después de pasar esta ficha a propia? Se pueden traer acá, sin tocar
-                ningún otro dato de la ficha.
+                ¿Se cargaron o se cambiaron fotos en Adinco? Esto deja las fotos de la ficha iguales a las del aviso de
+                Adinco: suma las nuevas y quita las que Adinco ya no tiene. Las fotos subidas acá a mano se conservan y no se
+                toca ningún otro dato.
               </p>
               <FormWithFeedback
                 action={traerFotosDeAdinco.bind(null, p.id)}
-                submitLabel="Traer fotos de Adinco"
-                pendingLabel="Trayendo fotos... (puede tardar hasta un minuto)"
+                submitLabel="Actualizar fotos desde Adinco"
+                pendingLabel="Actualizando fotos... (puede tardar hasta un minuto)"
               >
                 <></>
               </FormWithFeedback>
