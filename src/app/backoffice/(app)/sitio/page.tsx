@@ -10,6 +10,11 @@ import { crearMarca, actualizarMarca, eliminarMarca, sincronizarFeed } from "./a
 // seguiría mostrando la fecha vieja.
 export const dynamic = "force-dynamic";
 
+// Techo de las server actions de esta página: el botón "Sincronizar
+// ahora" además copia las fotos nuevas a nuestro Storage (ver
+// copiarFotosPendientes). Mismo valor que /api/sync.
+export const maxDuration = 300;
+
 export default async function SitioPage() {
   await requirePermission("sitio.gestionar");
   const [logos, sync] = await Promise.all([getAllPartnerLogos(), getSyncState()]);

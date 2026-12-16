@@ -101,3 +101,72 @@ export async function copiarFotosDeListing(
 
   return resultado;
 }
+
+// Copia a nuestro Storage TODAS las fotos que todavía se sirven desde
+// Adinco (storagePath vacío), de cualquier ficha. Se corre después de
+// cada sync, para que las propiedades nuevas que se cargan en Adinco no
+// dependan de su CDN, que deja de funcionar cuando se dé de baja Adinco.
+//
+// Busca lo pendiente en la base en vez de usar lo que trajo el último
+// sync: así, si una copia falla o se corta, la próxima corrida la
+// reintenta aunque el aviso no haya vuelto a cambiar en Adinco.
+//
+// Tope de tiempo: se corre dentro de la acción del botón, que tiene un
+// límite en Vercel. Con lo que entra día a día (unas pocas propiedades)
+// sobra; si alguna vez hay muchas, corta entre tandas y lo que falta
+// queda para la próxima vez.
+const CONCURRENCIA_PENDIENTES = 4;
+
+export interface ResultadoPendientes extends ResultadoCopia {
+  propiedades: number;
+  propiedadesQueFaltan: number;
+}
+
+export async function copiarFotosPendientes(
+  opciones: { limiteMs?: number; admin?: AdminClient } = {}
+): Promise<ResultadoPendientes> {
+  const limiteMs = opciones.limiteMs ?? 120_000;
+  const inicio = Date.now();
+  const total: ResultadoPendientes = {
+    copiadas: 0,
+    yaEstaban: 0,
+    recortadas: 0,
+    bytesSubidos: 0,
+    errores: [],
+    propiedades: 0,
+    propiedadesQueFaltan: 0,
+  };
+
+  const pendientes = await withRetry(() =>
+    prisma.listing.findMany({
+      where: { images: { some: { storagePath: null } } },
+      select: { id: true },
+      orderBy: { id: "desc" }, // las más nuevas primero
+    })
+  );
+  if (pendientes.length === 0) return total;
+
+  const admin = opciones.admin ?? createAdminClient();
+  await asegurarBucketPropiedades(admin);
+
+  for (let i = 0; i < pendientes.length; i += CONCURRENCIA_PENDIENTES) {
+    if (Date.now() - inicio > limiteMs) {
+      total.propiedadesQueFaltan = pendientes.length - i;
+      break;
+    }
+    const tanda = pendientes.slice(i, i + CONCURRENCIA_PENDIENTES);
+    // `todas`: sin el tope de 8, igual que en el corte, para no perder
+    // ninguna foto de las que hay en Adinco.
+    const resultados = await Promise.all(tanda.map((l) => copiarFotosDeListing(l.id, admin, { todas: true })));
+    for (const r of resultados) {
+      total.copiadas += r.copiadas;
+      total.yaEstaban += r.yaEstaban;
+      total.recortadas += r.recortadas;
+      total.bytesSubidos += r.bytesSubidos;
+      total.errores.push(...r.errores);
+    }
+    total.propiedades += tanda.length;
+  }
+
+  return total;
+}
