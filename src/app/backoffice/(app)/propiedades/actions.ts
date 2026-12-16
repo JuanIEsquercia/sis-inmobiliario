@@ -21,7 +21,9 @@ import {
 } from "@/lib/property-features";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { procesarFoto } from "@/lib/property-image-processing";
-import { asegurarBucketPropiedades } from "@/lib/property-image-copy";
+import { asegurarBucketPropiedades, copiarFotosDeListing } from "@/lib/property-image-copy";
+import { parseFeed } from "@/lib/feed";
+import type { ActionResult } from "@/app/backoffice/(app)/usuarios/actions";
 import {
   MAX_FOTOS_POR_PROPIEDAD,
   PROPERTY_IMAGES_BUCKET,
@@ -372,6 +374,122 @@ export const convertirAPropia = conAviso(async function convertirAPropia(id: num
 });
 
 // --- Fotos (solo fichas propias) ---------------------------------------
+
+// "Traer fotos de Adinco" de una ficha propia que vino de Adinco.
+//
+// Caso real (código 393): el aviso entró desde Adinco cuando todavía no
+// tenía fotos, el corte lo pasó a propia y las fotos se cargaron en Adinco
+// después. Como es propia, el sync ya no la toca y esas fotos no entraban
+// por ningún lado.
+//
+// Busca el aviso en el archivo de Adinco por su id original (externalId,
+// que la ficha conserva desde el corte), suma las fotos que la ficha no
+// tiene y las copia a nuestro Storage. No toca ningún otro dato. Respeta
+// el tope de fotos por propiedad. Lo que no se pueda copiar se quita: una
+// ficha propia no depende del CDN de Adinco (mismo criterio que
+// convertirAPropia).
+//
+// Firma (estado previo, formData) para FormWithFeedback: el mensaje dice
+// cuántas fotos entraron.
+export async function traerFotosDeAdinco(
+  id: number,
+  _prev: ActionResult | null,
+  _formData: FormData
+): Promise<ActionResult> {
+  void _prev;
+  void _formData;
+  await requirePermission("propiedades.editar");
+
+  try {
+    const ficha = await withRetry(() =>
+      prisma.listing.findUnique({
+        where: { id },
+        select: { origin: true, externalId: true, images: { select: { url: true, sortOrder: true } } },
+      })
+    );
+    if (!ficha) return { ok: false, error: "La propiedad ya no existe." };
+    if (ficha.origin !== "PROPIA") {
+      return { ok: false, error: "Esta ficha todavía es de Adinco: sus fotos las trae el botón de sincronizar." };
+    }
+    if (ficha.externalId.startsWith("propia-")) {
+      return { ok: false, error: "Esta ficha se cargó en el sistema: no tiene un aviso en Adinco del que traer fotos." };
+    }
+
+    const lugar = MAX_FOTOS_POR_PROPIEDAD - ficha.images.length;
+    if (lugar <= 0) {
+      return { ok: false, error: `Ya tiene ${MAX_FOTOS_POR_PROPIEDAD} fotos, el máximo. Eliminá alguna para traer otras.` };
+    }
+
+    const feedUrl = process.env.ADINCO_FEED_URL;
+    if (!feedUrl) return { ok: false, error: "Falta la dirección del archivo de Adinco (ADINCO_FEED_URL)." };
+    const res = await fetch(feedUrl, { cache: "no-store" });
+    if (!res.ok) return { ok: false, error: `No se pudo bajar el archivo de Adinco (HTTP ${res.status}).` };
+    const aviso = parseFeed(await res.text()).listings.find((l) => l.externalId === ficha.externalId);
+    if (!aviso) {
+      return {
+        ok: false,
+        error: "El aviso ya no está en el archivo de Adinco (o todavía no se regeneró). Si las fotos se cargaron hace poco, probá más tarde.",
+      };
+    }
+
+    // Destacada primero; solo las que la ficha no tiene, y hasta el tope.
+    const yaTiene = new Set(ficha.images.map((i) => i.url));
+    const nuevas = [...aviso.images]
+      .sort((a, b) => Number(b.isFeatured) - Number(a.isFeatured) || a.sortOrder - b.sortOrder)
+      .filter((img) => !yaTiene.has(img.url))
+      .slice(0, lugar);
+    if (nuevas.length === 0) {
+      return {
+        ok: true,
+        message:
+          aviso.images.length === 0
+            ? "El aviso en Adinco todavía no tiene fotos en su archivo. Si se cargaron hace poco, probá más tarde."
+            : "La ficha ya tiene todas las fotos del aviso de Adinco.",
+      };
+    }
+
+    const sinFotos = ficha.images.length === 0;
+    const desde = ficha.images.reduce((max, i) => Math.max(max, i.sortOrder), -1) + 1;
+    await withRetry(() =>
+      prisma.listingImage.createMany({
+        data: nuevas.map((img, i) => ({
+          listingId: id,
+          url: img.url,
+          // Si la ficha no tenía fotos, la primera pasa a ser la destacada.
+          isFeatured: sinFotos && i === 0,
+          sortOrder: desde + i,
+        })),
+      })
+    );
+
+    const admin = createAdminClient();
+    await asegurarBucketPropiedades(admin);
+    const copia = await copiarFotosDeListing(id, admin, { todas: true });
+
+    // Las que no se pudieron copiar no quedan colgando de Adinco.
+    const urlsNuevas = nuevas.map((n) => n.url);
+    const { count: quitadas } = await withRetry(() =>
+      prisma.listingImage.deleteMany({ where: { listingId: id, storagePath: null, url: { in: urlsNuevas } } })
+    );
+
+    revalidarFicha(id);
+    revalidatePath("/propiedades");
+
+    const entraron = nuevas.length - quitadas;
+    if (entraron === 0) {
+      return { ok: false, error: `No se pudo copiar ninguna foto (${copia.errores[0]?.motivo ?? "error desconocido"}). Probá de nuevo más tarde.` };
+    }
+    return {
+      ok: true,
+      message: `Listo: ${entraron} foto${entraron === 1 ? "" : "s"} traída${entraron === 1 ? "" : "s"} de Adinco.${
+        quitadas > 0 ? ` ${quitadas} no se pudieron copiar; probá de nuevo más tarde.` : ""
+      }`,
+    };
+  } catch (err) {
+    console.error("[traerFotosDeAdinco]", err);
+    return { ok: false, error: "No se pudieron traer las fotos por un problema de conexión. Probá de nuevo." };
+  }
+}
 
 const TIPOS_FOTO = ["image/jpeg", "image/png", "image/webp"];
 

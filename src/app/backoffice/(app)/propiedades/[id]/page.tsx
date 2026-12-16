@@ -23,7 +23,12 @@ import { EstadoPropiedadBadge } from "@/components/backoffice/EstadoPropiedadBad
 import { PropiedadFotos } from "@/components/backoffice/PropiedadFotos";
 import { EliminarPropiedadButton } from "@/components/backoffice/EliminarPropiedadButton";
 import { PropiedadPublicacionFields } from "@/components/backoffice/PropiedadPublicacionFields";
-import { actualizarDatosInternos, actualizarPublicacion, convertirAPropia } from "../actions";
+import { actualizarDatosInternos, actualizarPublicacion, convertirAPropia, traerFotosDeAdinco } from "../actions";
+import { FormWithFeedback } from "@/components/backoffice/FormWithFeedback";
+
+// "Traer fotos de Adinco" baja el archivo de Adinco y copia las fotos
+// dentro de la acción: necesita más tiempo que el estándar.
+export const maxDuration = 120;
 
 interface PageProps {
   params: Promise<{ id: string }>;
@@ -126,6 +131,23 @@ export default async function PropiedadPage({ params, searchParams }: PageProps)
         <section className="lg:col-span-2">
           <h2 className="mb-3 text-base font-semibold text-foreground">Imágenes</h2>
           <PropiedadFotos listingId={p.id} fotos={fotos} editable={esPropia && canEditar} maximo={MAX_FOTOS_POR_PROPIEDAD} />
+          {/* Ficha propia que vino de Adinco (conserva el id del aviso): sus
+              fotos nuevas en Adinco ya no las trae el sync. */}
+          {esPropia && canEditar && !p.externalId.startsWith("propia-") && p.images.length < MAX_FOTOS_POR_PROPIEDAD && (
+            <div className="mt-3 rounded-lg border border-border p-3">
+              <p className="mb-2 text-xs text-muted">
+                ¿Se cargaron fotos en Adinco después de pasar esta ficha a propia? Se pueden traer acá, sin tocar
+                ningún otro dato de la ficha.
+              </p>
+              <FormWithFeedback
+                action={traerFotosDeAdinco.bind(null, p.id)}
+                submitLabel="Traer fotos de Adinco"
+                pendingLabel="Trayendo fotos... (puede tardar hasta un minuto)"
+              >
+                <></>
+              </FormWithFeedback>
+            </div>
+          )}
         </section>
 
         <section className="rounded-xl border border-border p-4">
