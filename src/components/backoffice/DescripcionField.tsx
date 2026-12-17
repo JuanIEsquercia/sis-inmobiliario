@@ -89,13 +89,17 @@ function datosParaPlantilla(form: HTMLFormElement | null | undefined): DatosPlan
     hotWater: valor("hotWater") || null,
     disposition: valor("disposition") || null,
     orientation: valor("orientation") || null,
+    buildingCategory: valor("buildingCategory") || null,
     buildingMainElevators: numero("buildingMainElevators"),
     installations: marcadas("installations"),
     services: marcadas("services"),
     buildingAmenities: marcadas("buildingAmenities"),
-    aptoCredito: marcado("aptoCredito"),
+    // Desplegable Sí / No / Sin dato.
+    aptoCredito: valor("aptoCredito") === "true" ? true : valor("aptoCredito") === "false" ? false : null,
     aptoProfesional: marcado("aptoProfesional"),
-    aceptaMascotas: marcado("aceptaMascotas"),
+    // La casilla sin marcar no distingue "no" de "no lo cargué": la
+    // plantilla lo pide completar en vez de afirmar que no se aceptan.
+    aceptaMascotas: marcado("aceptaMascotas") ? true : null,
     gatedCommunity: marcado("gatedCommunity"),
     depositMonths: numero("depositMonths"),
     taxesPaidBy: valor("taxesPaidBy") || null,

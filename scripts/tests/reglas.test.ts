@@ -531,10 +531,65 @@ t("plantilla: alquiler con la estructura fija", () => {
   assert.equal(parrafos[0], "ALQUILA DEPARTAMENTO DOS DORMITORIOS");
   assert.equal(parrafos[1], "Ubicación: {direccion} - Piso 3");
   assert.ok(parrafos[2].startsWith("Superficie cubierta: 55 m²"));
-  assert.ok(parrafos[3].startsWith("Características:\n- 2 dormitorios\n- 1 baño\n- Edificio con ascensor"));
+  assert.ok(parrafos[3].startsWith("Características:\n- 2 dormitorios\n- 1 baño\n"));
+  assert.ok(parrafos[3].includes("- Edificio con ascensor"));
   assert.ok(txt.includes("Valor: {precio} + Servicios\nExpensas: {expensas}"));
-  assert.ok(txt.includes("No se aceptan mascotas\nDepósito: 1 mes"));
+  // Mascotas sin cargar: se pide, no se afirma que no.
+  assert.ok(txt.includes("Mascotas: [completar: se aceptan / no se aceptan]\nDepósito: 1 mes"));
+  assert.ok(!txt.includes("No se aceptan mascotas"));
   assert.ok(txt.includes("Inquilino: [completar"));
+});
+// Solo se afirma lo cargado; un concepto, una línea.
+const caracteristicas = (d: Partial<PL.DatosPlantilla>) =>
+  PL.armarDescripcion({ ...depto, buildingMainElevators: null, installations: [], ...d }).split("\n\n")[3];
+t("plantilla: sin dato de ascensor no dice escalera", () => {
+  const c = caracteristicas({});
+  assert.ok(!c.includes("escalera") && !c.includes("ascensor"));
+});
+t("plantilla: 0 ascensores en un piso alto es escalera", () => {
+  assert.ok(caracteristicas({ buildingMainElevators: 0 }).includes("- Acceso por escalera"));
+  assert.ok(!caracteristicas({ buildingMainElevators: 0, addressFloor: "PB" }).includes("escalera"));
+});
+t("plantilla: ascensor por amenity, una sola vez y sin escalera", () => {
+  const c = caracteristicas({ buildingAmenities: ["Ascensor"] });
+  assert.equal(c.match(/ascensor/gi)?.length, 1);
+  assert.ok(c.includes("- Edificio con ascensor") && !c.includes("escalera"));
+  const c2 = caracteristicas({ buildingMainElevators: 2, buildingAmenities: ["Ascensor", "Pileta", "SUM"] });
+  assert.ok(c2.includes("- Edificio con: ascensor, pileta, sum"));
+  assert.equal(c2.match(/ascensor/gi)?.length, 1);
+});
+t("plantilla: mascotas sí / no / sin cargar", () => {
+  assert.ok(PL.armarDescripcion({ ...depto, aceptaMascotas: true }).includes("Se aceptan mascotas"));
+  assert.ok(PL.armarDescripcion({ ...depto, aceptaMascotas: false }).includes("No se aceptan mascotas"));
+  assert.ok(PL.armarDescripcion({ ...depto, aceptaMascotas: null }).includes("Mascotas: [completar"));
+});
+t("plantilla: expensas sin cargar se piden", () => {
+  const txt = PL.armarDescripcion({ ...depto, expenses: null });
+  assert.ok(txt.includes('Expensas: [completar: monto, o "No tiene expensas"]'));
+  assert.ok(!txt.includes("No tiene expensas\n"));
+});
+t("plantilla: calefacción del desplegable y de instalaciones en una línea", () => {
+  const c = caracteristicas({ heating: "Tiro balanceado", installations: ["Calefacción tiro balanceado", "Calefacción", "Radiadores", "Balcón"] });
+  assert.ok(c.includes("- Calefacción: tiro balanceado, radiadores\n"));
+  assert.equal(c.match(/calefacci/gi)?.length, 1);
+  assert.ok(c.includes("- Balcón"));
+  const aire = caracteristicas({ heating: "Acondicionador de aire", installations: ["Aire acondicionado"] });
+  assert.equal(aire.match(/aire/gi)?.length, 1);
+  assert.ok(caracteristicas({ installations: ["Calefacción"] }).includes("- Calefacción\n"));
+  assert.ok(!caracteristicas({ heating: "Sin calefacción" }).includes("alefacci"));
+});
+t("plantilla: agua caliente en una línea", () => {
+  const c = caracteristicas({ hotWater: "Termotanque", installations: ["Termotanque"] });
+  assert.ok(c.includes("- Agua caliente: termotanque\n"));
+  assert.equal(c.match(/termotanque/gi)?.length, 1);
+});
+t("plantilla: lavadero en instalaciones y amenities, una vez", () => {
+  const c = PL.armarDescripcion({ operationType: "For Sale", propertyType: "Casa", installations: ["Lavadero"], buildingAmenities: ["Lavadero", "Parrilla"] });
+  assert.equal(c.match(/lavadero/gi)?.length, 1);
+  assert.ok(c.includes("- Parrilla"));
+});
+t("plantilla: a estrenar por la categoría del edificio", () => {
+  assert.ok(PL.armarDescripcion({ operationType: "For Sale", propertyType: "Departamento", buildingCategory: "A estrenar" }).includes("\n\nA estrenar\n\n"));
 });
 t("plantilla: venta de casa", () => {
   const txt = PL.armarDescripcion({ operationType: "For Sale", propertyType: "Casa", rooms: 4, bathrooms: 3, plotArea: 325, floorArea: 180, coveredGarages: 3, openGarages: 1, buildingAmenities: ["Parrilla"], aptoCredito: true, condition: "Excelente" });
