@@ -14,6 +14,7 @@ import * as I from "../../src/lib/indices";
 import * as N from "../../src/lib/navegacion";
 import * as D from "../../src/lib/descripcion";
 import * as PL from "../../src/lib/plantilla-descripcion";
+import { revisarCoherencia } from "../../src/lib/coherencia-descripcion";
 import { planFotosDesdeAdinco } from "../../src/lib/fotos-adinco";
 
 let n = 0;
@@ -615,6 +616,52 @@ t("plantilla: monoambiente y subtipo", () => {
 t("plantilla: líneas por completar", () => {
   assert.equal(PL.lineasPorCompletar("Valor: {precio}\nPermuta: [completar: sí / no]").length, 1);
   assert.equal(PL.lineasPorCompletar("Valor: {precio}\nPermuta: no").length, 0);
+});
+
+// Control de coherencia entre la descripción y la ficha.
+const rc = (texto: string, d: Partial<PL.DatosPlantilla> = {}) =>
+  revisarCoherencia(texto, { operationType: "For Rent", propertyType: "Departamento", ...d });
+const tipos = (av: ReturnType<typeof rc>) => av.map((a) => a.tipo);
+t("coherencia: texto que coincide no avisa", () => {
+  assert.deepEqual(rc("ALQUILA DEPARTAMENTO DOS DORMITORIOS\n- 1 baño\n- Edificio con ascensor", { rooms: 2, bathrooms: 1, buildingMainElevators: 1 }), []);
+});
+t("coherencia: operación del título", () => {
+  assert.deepEqual(tipos(rc("VENDE CASA", {})), ["contradice"]);
+  assert.deepEqual(rc("VENDE / ALQUILA CASA", {}), []);
+  assert.deepEqual(tipos(rc("ALQUILA DEPTO", { operationType: "For Sale" })), ["contradice"]);
+});
+t("coherencia: dormitorios y baños", () => {
+  assert.equal(rc("ALQUILA DEPTO 3 DORMITORIOS", { rooms: 2 })[0].tipo, "contradice");
+  assert.equal(rc("ALQUILA DEPTO\n- 2 baños", { bathrooms: 1 })[0].tipo, "contradice");
+  assert.equal(rc("ALQUILA DEPTO\n- 2 baños", {})[0].tipo, "falta");
+  // Listas por ambiente o renglones que suman: no se cuentan.
+  assert.deepEqual(rc("VENDE Casa en barrio privado\nUn dormitorio\n3 Dormitorios (uno en suite)", { operationType: "For Sale", rooms: 4 }), []);
+  assert.deepEqual(rc("ALQUILA DEPTO\n- Un baño completo y uno de servicio", { bathrooms: 2 }), []);
+});
+t("coherencia: ascensor y escalera", () => {
+  assert.equal(rc("Piso 3 por escalera", { addressFloor: "3", buildingAmenities: ["Ascensor"] })[0].tipo, "contradice");
+  assert.equal(rc("Edificio con ascensor", { buildingMainElevators: 0 })[0].tipo, "contradice");
+  assert.equal(rc("Edificio con ascensor", {})[0].tipo, "falta");
+  assert.equal(rc("Piso 3 por escalera", { addressFloor: "3" })[0].tipo, "falta");
+  assert.deepEqual(rc("Cocheras con acceso independiente por escalera", { buildingMainElevators: 2, coveredGarages: 2 }), []);
+});
+t("coherencia: mascotas, expensas, crédito", () => {
+  assert.equal(rc("No se aceptan chicos ni mascotas", { aceptaMascotas: true })[0].tipo, "contradice");
+  assert.equal(rc("Se aceptan mascotas", {})[0].tipo, "falta");
+  assert.deepEqual(rc("No se aceptan mascotas", {}), []);
+  assert.equal(rc("No tiene expensas", { expenses: 30000 })[0].tipo, "contradice");
+  assert.equal(rc("Apto crédito", { aptoCredito: false })[0].tipo, "contradice");
+  assert.equal(rc("Apto crédito", { aptoCredito: null })[0].tipo, "falta");
+});
+t("coherencia: cochera, aire, pileta, piso", () => {
+  assert.equal(rc("Sin cochera", { coveredGarages: 1 })[0].tipo, "contradice");
+  assert.equal(rc("- Garage amplio", {})[0].tipo, "falta");
+  assert.deepEqual(rc("- Cochera opcional con costo aparte", {}), []);
+  assert.equal(rc("Living con aire split", {})[0].tipo, "falta");
+  assert.deepEqual(rc("Living con aire split", { heating: "Acondicionador de aire" }), []);
+  assert.deepEqual(rc("Piso radiante", { heating: "Losa radiante" }), []);
+  assert.equal(rc("SUM + Piscina", {})[0].tipo, "falta");
+  assert.equal(rc("Piso 2 por escalera", { addressFloor: "1", buildingMainElevators: 0 })[0].mensaje, "La descripción dice piso 2 y la ficha dice piso 1.");
 });
 
 console.log(`\n${n} pruebas OK`);
