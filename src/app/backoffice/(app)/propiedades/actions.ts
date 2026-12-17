@@ -20,6 +20,7 @@ import {
   SERVICIOS_PROPIEDAD,
 } from "@/lib/property-features";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { lineasPorCompletar } from "@/lib/plantilla-descripcion";
 import { procesarFoto } from "@/lib/property-image-processing";
 import { asegurarBucketPropiedades, copiarFotosDeListing } from "@/lib/property-image-copy";
 import { parseFeed } from "@/lib/feed";
@@ -156,6 +157,16 @@ export const actualizarDatosInternos = conAviso(async function actualizarDatosIn
 
 // --- Datos publicados (solo fichas propias) ----------------------------
 
+// Un borrador de "Armar descripción" con líneas sin completar no se
+// publica: en el sitio se vería "[completar: plazo]".
+function descripcionLista(texto: string): string {
+  const faltan = lineasPorCompletar(texto);
+  if (faltan.length > 0) {
+    throw new Error(`La descripción tiene ${faltan.length} línea(s) para completar (las que dicen "[completar: ...]"). Completalas o borralas antes de guardar.`);
+  }
+  return texto;
+}
+
 function datosPublicados(formData: FormData) {
   const operationType = requiredStr(formData.get("operationType"), "Operación");
   if (!OPERACIONES.some((o) => o.value === operationType)) throw new Error("Elegí si es venta o alquiler.");
@@ -188,7 +199,7 @@ function datosPublicados(formData: FormData) {
     // mismo título que se escribe a mano.
     title: titulo,
     contentTitle: titulo,
-    description: requiredStr(formData.get("description"), "Descripción"),
+    description: descripcionLista(requiredStr(formData.get("description"), "Descripción")),
     operationType,
     propertyType,
     priceAmount,

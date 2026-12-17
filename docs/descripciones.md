@@ -39,6 +39,28 @@ No toca montos que no son el precio: señas, valor del m², permutas, cuotas, re
 
 **Detalle conocido:** en la sección "Para decidir", la propuesta también lista fichas cuyo precio ya pasó a `{precio}` y que tienen otro monto en la misma línea, como el de contado o las expensas (por ejemplo 317 y 372). No hace falta tocarlas.
 
-## Lo que sigue (propuesta, sin hacer)
+## "Armar descripción" (plantilla)
 
-Un botón "Armar descripción" que arme el texto con los datos de la ficha, con la plantilla que ya se usa (título, ubicación, medidas, características, valor y condiciones), distinta para alquiler y para venta. Algunos datos de esa plantilla todavía no son campos de la ficha (permuta, financiación, ajuste del contrato, requisitos para inquilino y garante): hacen falta columnas nuevas en la base.
+_Desde el 2026-12-17._
+
+Botón opcional del editor de la descripción: arma un borrador con los datos cargados en el formulario y la plantilla de la inmobiliaria. No es obligatorio: la descripción se puede seguir escribiendo a mano. Si ya había texto, pide confirmación antes de reemplazarlo. La lógica está en `src/lib/plantilla-descripcion.ts`, con pruebas en `scripts/tests/reglas.test.ts`.
+
+La estructura es siempre la misma según la operación:
+
+| Alquiler | Venta |
+|---|---|
+| ALQUILA + tipo + dormitorios en letras | VENDE + tipo + dormitorios en letras |
+| Ubicación (`{direccion}`, piso, barrio) | Ubicación |
+| Superficie cubierta / descubierta | Medidas del terreno y superficie construida |
+| Características (dormitorios, baños, cocheras, instalaciones, calefacción, amenities) | Características |
+| Valor `{precio}` + servicios, expensas `{expensas}` | Estado (a estrenar, estado, antigüedad) |
+| Mascotas, apto profesional, depósito, contrato | Valor `{precio}`, apto crédito |
+| Requisitos de inquilino y garante | Permuta y financiación |
+
+Terrenos, campos, cocheras, galpones y quintas no llevan dormitorios ni baños: muestran superficie total, medidas y servicios de la zona.
+
+Lo que la ficha no tiene como dato sale como `[completar: ...]`: destacados que solo conoce el agente, plazo e índice del contrato, permuta, financiación, requisitos, frente × fondo. El editor lista esas líneas y el servidor no deja guardar mientras quede alguna, así nunca llega "[completar" al sitio.
+
+El borrador es tan completo como los datos de la ficha: con subtipo, piso, instalaciones y superficies cargados sale casi listo; con la ficha vacía sale el esqueleto.
+
+**Más adelante (sin hacer):** pasar a campos de la ficha los datos que hoy salen como `[completar]` (permuta, financiación, contrato, destacados) y un texto estándar de requisitos editable desde Sitio. Para eso hacen falta columnas nuevas en la base. Opcionalmente, una IA que redacte o sugiera destacados a partir de las fotos.

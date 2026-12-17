@@ -13,6 +13,7 @@ import * as M from "../../src/lib/metricas-periodo";
 import * as I from "../../src/lib/indices";
 import * as N from "../../src/lib/navegacion";
 import * as D from "../../src/lib/descripcion";
+import * as PL from "../../src/lib/plantilla-descripcion";
 import { planFotosDesdeAdinco } from "../../src/lib/fotos-adinco";
 
 let n = 0;
@@ -520,6 +521,45 @@ t("fotos Adinco: el tope deja lugar a las subidas a mano", () => {
   const manuales = Array.from({ length: 6 }, (_, i) => ({ id: 10 + i, url: `${ST}?${i}` }));
   const p = planFotosDesdeAdinco(manuales, [fa("a1", 0), fa("a2", 1), fa("a3", 2)], 8);
   assert.deepEqual(p.agregar, ["a1", "a2"]);
+});
+
+// Plantilla de "Armar descripción".
+const depto: PL.DatosPlantilla = { operationType: "For Rent", propertyType: "Departamento", rooms: 2, bathrooms: 1, floorArea: 55, addressFloor: "3", buildingMainElevators: 1, installations: ["Aire acondicionado", "Balcón"], expenses: 45000, depositMonths: 1, neighborhood: "Corrientes", city: "Corrientes" };
+t("plantilla: alquiler con la estructura fija", () => {
+  const txt = PL.armarDescripcion(depto);
+  const parrafos = txt.split("\n\n");
+  assert.equal(parrafos[0], "ALQUILA DEPARTAMENTO DOS DORMITORIOS");
+  assert.equal(parrafos[1], "Ubicación: {direccion} - Piso 3");
+  assert.ok(parrafos[2].startsWith("Superficie cubierta: 55 m²"));
+  assert.ok(parrafos[3].startsWith("Características:\n- 2 dormitorios\n- 1 baño\n- Edificio con ascensor"));
+  assert.ok(txt.includes("Valor: {precio} + Servicios\nExpensas: {expensas}"));
+  assert.ok(txt.includes("No se aceptan mascotas\nDepósito: 1 mes"));
+  assert.ok(txt.includes("Inquilino: [completar"));
+});
+t("plantilla: venta de casa", () => {
+  const txt = PL.armarDescripcion({ operationType: "For Sale", propertyType: "Casa", rooms: 4, bathrooms: 3, plotArea: 325, floorArea: 180, coveredGarages: 3, openGarages: 1, buildingAmenities: ["Parrilla"], aptoCredito: true, condition: "Excelente" });
+  assert.ok(txt.startsWith("VENDE CASA CUATRO DORMITORIOS\n\nUbicación: {direccion}\n\nMedidas terreno: 325 m²\nSuperficie construida: 180 m²"));
+  assert.ok(txt.includes("- 4 cocheras (3 cubiertas y 1 descubierta)"));
+  assert.ok(txt.includes("- Parrilla"));
+  assert.ok(txt.includes("Valor: {precio}\nApto crédito"));
+  assert.ok(txt.includes("Permuta: [completar"));
+  assert.ok(!txt.includes("Inquilino"));
+});
+t("plantilla: terreno sin dormitorios ni baños", () => {
+  const txt = PL.armarDescripcion({ operationType: "For Sale", propertyType: "Terreno", rooms: 2, plotArea: 260, services: ["Agua Corriente", "Electricidad"] });
+  assert.ok(txt.startsWith("VENDE TERRENO\n"));
+  assert.ok(txt.includes("Superficie total: 260 m²\nMedidas: [completar: frente x fondo]"));
+  assert.ok(txt.includes("- Servicios: agua corriente, electricidad"));
+  assert.ok(!txt.includes("dormitorio"));
+});
+t("plantilla: monoambiente y subtipo", () => {
+  const txt = PL.armarDescripcion({ operationType: "For Rent", propertyType: "Departamento", propertySubtype: "Monoambiente", rooms: 1 });
+  assert.ok(txt.startsWith("ALQUILA MONOAMBIENTE\n"));
+  assert.ok(txt.includes("- Monoambiente"));
+});
+t("plantilla: líneas por completar", () => {
+  assert.equal(PL.lineasPorCompletar("Valor: {precio}\nPermuta: [completar: sí / no]").length, 1);
+  assert.equal(PL.lineasPorCompletar("Valor: {precio}\nPermuta: no").length, 0);
 });
 
 console.log(`\n${n} pruebas OK`);

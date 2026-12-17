@@ -8,6 +8,7 @@ import {
   proponerMarcadores,
   type DatosParaDescripcion,
 } from "@/lib/descripcion";
+import { armarDescripcion, lineasPorCompletar, type DatosPlantilla } from "@/lib/plantilla-descripcion";
 
 // Descripción de la ficha con marcadores ({precio}, {expensas},
 // {direccion}) que el sitio completa con los datos de la ficha al
@@ -18,6 +19,10 @@ import {
 //   por el marcador (los que se reconocen como el precio o las expensas).
 // - Vista previa con lo que está cargado en el formulario en este
 //   momento, aunque todavía no se haya guardado.
+// - "Armar descripción": borrador con la plantilla de la inmobiliaria y
+//   los datos del formulario (ver plantilla-descripcion.ts). Lo que falta
+//   sale como "[completar: ...]" y el servidor no deja guardar hasta que
+//   se resuelva.
 
 // Lee del formulario los campos que usan los marcadores.
 function datosDelFormulario(form: HTMLFormElement | null | undefined): DatosParaDescripcion {
@@ -45,6 +50,60 @@ function datosDelFormulario(form: HTMLFormElement | null | undefined): DatosPara
   };
 }
 
+// Lee del formulario los datos que usa la plantilla.
+function datosParaPlantilla(form: HTMLFormElement | null | undefined): DatosPlantilla {
+  const valor = (name: string) => {
+    const el = form?.elements.namedItem(name);
+    return el instanceof HTMLInputElement || el instanceof HTMLSelectElement ? el.value.trim() : "";
+  };
+  const numero = (name: string) => {
+    const n = Number(valor(name));
+    return valor(name) !== "" && Number.isFinite(n) ? n : null;
+  };
+  const marcado = (name: string) => {
+    const el = form?.elements.namedItem(name);
+    return el instanceof HTMLInputElement ? el.checked : false;
+  };
+  const marcadas = (name: string) =>
+    Array.from(form?.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][name="${name}"]:checked`) ?? []).map((i) => i.value);
+  return {
+    operationType: valor("operationType"),
+    propertyType: valor("propertyType"),
+    propertySubtype: valor("propertySubtype") || null,
+    rooms: numero("rooms"),
+    bathrooms: numero("bathrooms"),
+    floorArea: numero("floorArea"),
+    plotArea: numero("plotArea"),
+    uncoveredArea: numero("uncoveredArea"),
+    backyardArea: numero("backyardArea"),
+    coveredGarages: numero("coveredGarages"),
+    semiCoveredGarages: numero("semiCoveredGarages"),
+    openGarages: numero("openGarages"),
+    addressFloor: valor("addressFloor") || null,
+    neighborhood: valor("neighborhood") || null,
+    city: valor("city") || null,
+    condition: valor("condition") || null,
+    isNew: marcado("isNew"),
+    ageYears: numero("ageYears"),
+    heating: valor("heating") || null,
+    hotWater: valor("hotWater") || null,
+    disposition: valor("disposition") || null,
+    orientation: valor("orientation") || null,
+    buildingMainElevators: numero("buildingMainElevators"),
+    installations: marcadas("installations"),
+    services: marcadas("services"),
+    buildingAmenities: marcadas("buildingAmenities"),
+    aptoCredito: marcado("aptoCredito"),
+    aptoProfesional: marcado("aptoProfesional"),
+    aceptaMascotas: marcado("aceptaMascotas"),
+    gatedCommunity: marcado("gatedCommunity"),
+    depositMonths: numero("depositMonths"),
+    taxesPaidBy: valor("taxesPaidBy") || null,
+    waterPaidBy: valor("waterPaidBy") || null,
+    expenses: numero("expenses"),
+  };
+}
+
 export function DescripcionField({ defaultValue }: { defaultValue: string }) {
   const [texto, setTexto] = useState(defaultValue);
   // Texto de la vista previa ya completado, o null mientras se edita. Se
@@ -54,6 +113,25 @@ export function DescripcionField({ defaultValue }: { defaultValue: string }) {
   const ref = useRef<HTMLTextAreaElement>(null);
 
   const escritos = preciosEscritos(texto);
+  const porCompletar = lineasPorCompletar(texto);
+
+  function armar() {
+    const datos = datosParaPlantilla(ref.current?.form);
+    if (!datos.operationType || !datos.propertyType) {
+      setAviso("Elegí primero la operación y el tipo de propiedad: la plantilla depende de eso.");
+      return;
+    }
+    if (texto.trim() !== "" && !window.confirm("Esto reemplaza la descripción actual por un borrador armado con los datos de la ficha. ¿Seguir?")) {
+      return;
+    }
+    const borrador = armarDescripcion(datos);
+    setTexto(borrador);
+    setVista(null);
+    const faltan = lineasPorCompletar(borrador).length;
+    setAviso(
+      `Borrador armado con los datos de la ficha. Completá o borrá las ${faltan} línea(s) marcadas con [completar: ...] antes de guardar. Cuantos más datos tenga cargados la ficha, más completo sale.`
+    );
+  }
 
   function insertar(marcador: string) {
     const el = ref.current;
@@ -88,6 +166,14 @@ export function DescripcionField({ defaultValue }: { defaultValue: string }) {
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-xs text-muted">Descripción*</span>
         <div className="flex flex-wrap items-center gap-1.5">
+          <button
+            type="button"
+            onClick={armar}
+            title="Arma un borrador con la plantilla de la inmobiliaria y los datos cargados en la ficha"
+            className="rounded-md border border-accent/50 bg-accent/10 px-2 py-0.5 text-xs font-medium text-foreground hover:bg-accent/20"
+          >
+            Armar descripción
+          </button>
           {MARCADORES.map((m) => (
             <button
               key={m.nombre}
@@ -139,6 +225,14 @@ export function DescripcionField({ defaultValue }: { defaultValue: string }) {
           >
             Reemplazar por {"{precio}"}
           </button>
+        </div>
+      )}
+      {porCompletar.length > 0 && (
+        <div className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-xs text-foreground">
+          Faltan completar {porCompletar.length} línea(s) del borrador. No se puede guardar hasta resolverlas:
+          <ul className="mt-1 list-disc pl-5">
+            {porCompletar.map((l, i) => <li key={i}>{l}</li>)}
+          </ul>
         </div>
       )}
       {aviso && <p className="text-xs text-foreground">{aviso}</p>}
