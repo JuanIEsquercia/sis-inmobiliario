@@ -20,6 +20,14 @@
 // "[completar: ...]" para que el agente lo escriba o borre la línea. Es un
 // borrador: el agente lo revisa y lo retoca antes de guardar.
 //
+// Dos reglas:
+// - Solo se afirma lo que está cargado. Un dato vacío no se convierte en
+//   "no tiene" (sin ascensor cargado no se escribe "Acceso por escalera";
+//   sin mascotas marcado no se escribe "No se aceptan mascotas").
+// - Un concepto, una línea. La ficha guarda algunas cosas en dos lugares
+//   (el desplegable de calefacción y la instalación "Radiadores"; el
+//   número de ascensores y el amenity "Ascensor"): se juntan en una.
+//
 // Módulo puro: lo usa el editor de la descripción (con los datos del
 // formulario) y las pruebas de scripts/tests/reglas.test.ts.
 
@@ -46,13 +54,16 @@ export interface DatosPlantilla {
   hotWater?: string | null;
   disposition?: string | null;
   orientation?: string | null;
+  buildingCategory?: string | null;
+  // null: no se cargó. 0 es un dato: el edificio no tiene ascensor.
   buildingMainElevators?: number | null;
   installations?: string[];
   services?: string[];
   buildingAmenities?: string[];
-  aptoCredito?: boolean;
+  aptoCredito?: boolean | null;
   aptoProfesional?: boolean;
-  aceptaMascotas?: boolean;
+  // true / false si se sabe; null o ausente si no se cargó.
+  aceptaMascotas?: boolean | null;
   gatedCommunity?: boolean;
   depositMonths?: number | null;
   taxesPaidBy?: string | null; // "INQUILINO" | "PROPIETARIO"
@@ -125,30 +136,90 @@ function caracteristicas(d: DatosPlantilla): string[] {
   }
   const coch = cocheras(d);
   if (coch) lista.push(coch);
-  if (d.addressFloor && !/^(pb|planta baja)$/i.test(d.addressFloor)) {
-    lista.push(positivo(d.buildingMainElevators) ? "Edificio con ascensor" : "Acceso por escalera");
-  }
+
+  const amenities = d.buildingAmenities ?? [];
+  const instalaciones = d.installations ?? [];
+  const enEdificio = d.propertyType === "Departamento" || d.propertyType === "Oficina";
+  // Ascensor: el número de ascensores o el amenity, en una sola línea.
+  // "Acceso por escalera" solo si se cargó 0 ascensores, nunca por falta
+  // del dato.
+  const conAscensor = positivo(d.buildingMainElevators) || amenities.some((a) => clave(a) === "ascensor");
+  const enAltura = !!d.addressFloor && !/^(pb|planta baja)$/i.test(d.addressFloor);
+  if (!conAscensor && d.buildingMainElevators === 0 && enAltura) lista.push("Acceso por escalera");
+
   if (d.disposition) lista.push(`Disposición: ${d.disposition.toLowerCase()}`);
   if (d.orientation) lista.push(`Orientación ${d.orientation.toLowerCase()}`);
-  for (const i of d.installations ?? []) lista.push(i);
-  if (d.heating && d.heating !== "Sin calefacción" && !(d.installations ?? []).some((i) => i.toLowerCase().includes("calefacci"))) {
-    lista.push(`Calefacción: ${d.heating.toLowerCase()}`);
-  }
-  if (d.hotWater && !(d.installations ?? []).some((i) => i.toLowerCase() === d.hotWater!.toLowerCase())) {
-    lista.push(`Agua caliente: ${d.hotWater.toLowerCase()}`);
-  }
+
+  const clima = climatizacion(d.heating, instalaciones);
+  const agua = aguaCaliente(d.hotWater, instalaciones);
+  lista.push(...clima.lineas, ...agua.lineas);
+  const usadas = new Set([...clima.usadas, ...agua.usadas]);
+  for (const i of instalaciones) if (!usadas.has(clave(i))) lista.push(i);
+
   if (positivo(d.backyardArea)) lista.push(`Fondo libre de ${m2(d.backyardArea)}`);
   if (d.gatedCommunity) lista.push("Barrio cerrado");
+
   // En un departamento son del edificio; en una casa, de la propiedad.
-  const amenities = d.buildingAmenities ?? [];
-  if (amenities.length > 0) {
-    if (d.propertyType === "Departamento" || d.propertyType === "Oficina") lista.push(`Edificio con: ${amenities.join(", ").toLowerCase()}`);
-    else lista.push(...amenities);
+  // "Lavadero" puede estar en las dos listas: queda una vez.
+  const resto = amenities.filter((a) => clave(a) !== "ascensor" && !instalaciones.some((i) => clave(i) === clave(a)));
+  if (enEdificio) {
+    const delEdificio = [...(conAscensor ? ["ascensor"] : []), ...resto.map((a) => a.toLowerCase())];
+    if (delEdificio.length === 1) lista.push(`Edificio con ${delEdificio[0]}`);
+    else if (delEdificio.length > 1) lista.push(`Edificio con: ${delEdificio.join(", ")}`);
+  } else {
+    if (conAscensor) lista.push("Ascensor");
+    lista.push(...resto);
   }
   // Terrenos y campos: los servicios de la zona son lo que se describe.
   if (!conAmbientes && (d.services ?? []).length > 0) lista.push(`Servicios: ${d.services!.join(", ").toLowerCase()}`);
-  lista.push(`${COMPLETAR}: otros destacados (ambientes, terminaciones, mejoras)]`);
-  return lista.map((l) => `- ${l}`);
+
+  // Último resguardo: nada repetido aunque llegue escrito distinto.
+  const vistas = new Set<string>();
+  const unicas = lista.filter((l) => !vistas.has(clave(l)) && !!vistas.add(clave(l)));
+  unicas.push(`${COMPLETAR}: otros destacados (ambientes, terminaciones, mejoras)]`);
+  return unicas.map((l) => `- ${l}`);
+}
+
+// Sin tildes ni mayúsculas, para comparar.
+function clave(s: string): string {
+  return s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+}
+
+// Calefacción y aire: el desplegable y las instalaciones nombran lo mismo
+// de distinta manera ("Tiro balanceado" / "Calefacción tiro balanceado").
+// Cada nombre va a uno solo; "" es la instalación genérica "Calefacción".
+const CLIMA: Record<string, string> = {
+  "acondicionador de aire": "aire",
+  "aire acondicionado": "aire",
+  "tiro balanceado": "tiro balanceado",
+  "calefaccion tiro balanceado": "tiro balanceado",
+  "losa radiante": "losa radiante",
+  "piso radiante": "losa radiante",
+  "radiadores": "radiadores",
+  "hogar a lena": "hogar a leña",
+  "estufa": "estufa",
+  "central": "central",
+  "calefaccion": "",
+};
+
+function climatizacion(heating: string | null | undefined, instalaciones: string[]) {
+  const usadas = instalaciones.map(clave).filter((k) => k in CLIMA);
+  const fuentes = [...(heating && clave(heating) in CLIMA ? [CLIMA[clave(heating)]] : []), ...usadas.map((k) => CLIMA[k])];
+  const lineas: string[] = [];
+  if (fuentes.includes("aire")) lineas.push("Aire acondicionado");
+  const calefaccion = [...new Set(fuentes.filter((f) => f !== "aire" && f !== ""))];
+  if (calefaccion.length > 0) lineas.push(`Calefacción: ${calefaccion.join(", ")}`);
+  else if (fuentes.includes("")) lineas.push("Calefacción");
+  return { lineas, usadas };
+}
+
+// Agua caliente: el desplegable y las instalaciones Termotanque / Calefón.
+const AGUA: Record<string, string> = { termotanque: "termotanque", calefon: "calefón" };
+
+function aguaCaliente(hotWater: string | null | undefined, instalaciones: string[]) {
+  const usadas = instalaciones.map(clave).filter((k) => k in AGUA);
+  const tipos = [...new Set([...(hotWater ? [hotWater.toLowerCase()] : []), ...usadas.map((k) => AGUA[k])])];
+  return { lineas: tipos.length > 0 ? [`Agua caliente: ${tipos.join(", ")}`] : [], usadas };
 }
 
 function medidas(d: DatosPlantilla, venta: boolean): string[] {
@@ -165,7 +236,7 @@ function medidas(d: DatosPlantilla, venta: boolean): string[] {
 }
 
 function estado(d: DatosPlantilla): string | null {
-  if (d.isNew) return "A estrenar";
+  if (d.isNew || d.buildingCategory === "A estrenar") return "A estrenar";
   const partes = [d.condition ? `Estado: ${d.condition.toLowerCase()}` : null, positivo(d.ageYears) ? `antigüedad ${plural(d.ageYears, "año", "años")}` : null].filter(Boolean);
   return partes.length ? partes.join(", ") : null;
 }
@@ -187,11 +258,16 @@ function alquiler(d: DatosPlantilla): string {
     ["Características:", ...caracteristicas(d)],
     [
       `Valor: {precio} + ${servicios}`,
-      positivo(d.expenses) ? "Expensas: {expensas}" : "No tiene expensas",
+      // Expensas vacías puede ser "no tiene" o "no lo cargué".
+      positivo(d.expenses) ? "Expensas: {expensas}" : `Expensas: ${COMPLETAR}: monto, o "No tiene expensas"]`,
       d.taxesPaidBy === "PROPIETARIO" ? "Impuestos a cargo del propietario" : null,
     ].filter((x): x is string => !!x),
     [
-      d.aceptaMascotas ? "Se aceptan mascotas" : "No se aceptan mascotas",
+      d.aceptaMascotas === true
+        ? "Se aceptan mascotas"
+        : d.aceptaMascotas === false
+          ? "No se aceptan mascotas"
+          : `Mascotas: ${COMPLETAR}: se aceptan / no se aceptan]`,
       d.aptoProfesional ? "Apto profesional" : null,
       positivo(d.depositMonths) ? `Depósito: ${plural(d.depositMonths, "mes", "meses")}` : null,
       `Contrato de locación por ${COMPLETAR}: plazo] con ajuste cada ${COMPLETAR}: meses] según ${COMPLETAR}: índice]`,
