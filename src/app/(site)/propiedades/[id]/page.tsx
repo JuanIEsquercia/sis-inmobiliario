@@ -153,7 +153,7 @@ function PropertyDetail({ listing }: { listing: ListingDetail }) {
     ["Categoría del edificio", listing.buildingCategory],
     ["Uso del campo", listing.countryType],
     ["Apto profesional", si(listing.aptoProfesional)],
-    ["Acepta mascotas", si(listing.aceptaMascotas)],
+    ["Acepta mascotas", listing.aceptaMascotas === null ? null : listing.aceptaMascotas ? "Sí" : "No"],
   ].filter((row): row is [string, string] => row[1] !== null && row[1] !== undefined);
 
   const financialDetails = [

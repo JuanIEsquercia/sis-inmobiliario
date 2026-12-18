@@ -185,7 +185,6 @@ function datosPublicados(formData: FormData) {
   const addressName = optionalStr(formData.get("addressName"));
   const addressNumber = optionalStr(formData.get("addressNumber"));
   const address = [addressName, addressNumber].filter(Boolean).join(" ") || null;
-  const aptoCredito = optionalStr(formData.get("aptoCredito"));
   const esAlquiler = operationType === "For Rent";
   const deLista = (campo: string, opciones: readonly string[]) => {
     const v = optionalStr(formData.get(campo));
@@ -209,7 +208,7 @@ function datosPublicados(formData: FormData) {
     expenses: optionalDecimal(formData.get("expenses")),
     expensesApproximate: marcado(formData, "expensesApproximate"),
     aptoProfesional: marcado(formData, "aptoProfesional"),
-    aceptaMascotas: marcado(formData, "aceptaMascotas"),
+    aceptaMascotas: siNo(formData, "aceptaMascotas"),
     ocupada: marcado(formData, "ocupada"),
     propertySubtype: optionalStr(formData.get("propertySubtype")),
     depositMonths: esAlquiler ? optionalInt(formData.get("depositMonths")) : null,
@@ -262,8 +261,14 @@ function datosPublicados(formData: FormData) {
     bathrooms: optionalInt(formData.get("bathrooms")),
     coveredGarages: optionalInt(formData.get("coveredGarages")),
     year: optionalInt(formData.get("year")),
-    aptoCredito: aptoCredito === "true" ? true : aptoCredito === "false" ? false : null,
+    aptoCredito: siNo(formData, "aptoCredito"),
   };
+}
+
+// Desplegable Sí / No / Sin dato.
+function siNo(formData: FormData, campo: string): boolean | null {
+  const v = optionalStr(formData.get(campo));
+  return v === "true" ? true : v === "false" ? false : null;
 }
 
 function marcado(formData: FormData, campo: string): boolean {

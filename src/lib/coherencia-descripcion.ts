@@ -95,12 +95,12 @@ export function revisarCoherencia(descripcion: string, d: DatosPlantilla): Aviso
     falta("La descripción dice que el acceso es por escalera: cargá 0 en ascensores.");
   }
 
-  // Mascotas. En el formulario, la casilla marcada llega como true.
+  // Mascotas (desplegable Sí / No / Sin dato).
   const noMascotas = /\b(no se aceptan (\w+ ni )?mascotas|no acepta mascotas|no se permiten mascotas|sin mascotas)\b/;
   const siMascotas = /\b(se aceptan mascotas|acepta mascotas|apto mascotas|pet friendly)\b/;
-  if (noMascotas.test(texto) && d.aceptaMascotas === true) contradice("La descripción dice que no se aceptan mascotas y la ficha tiene marcado «Acepta mascotas».");
+  if (noMascotas.test(texto) && d.aceptaMascotas === true) contradice("La descripción dice que no se aceptan mascotas y la ficha dice que sí.");
   if (siMascotas.test(sin(texto, noMascotas)) && d.aceptaMascotas === false) contradice("La descripción dice que se aceptan mascotas y la ficha dice que no.");
-  else if (siMascotas.test(sin(texto, noMascotas)) && d.aceptaMascotas == null) falta("La descripción dice que se aceptan mascotas: marcá «Acepta mascotas».");
+  else if (siMascotas.test(sin(texto, noMascotas)) && d.aceptaMascotas == null) falta("La descripción dice que se aceptan mascotas: elegí «Sí» en «Acepta mascotas».");
 
   // Expensas.
   if (/\b(no tiene expensas|sin expensas|no paga expensas)\b/.test(texto) && positivo(d.expenses)) {

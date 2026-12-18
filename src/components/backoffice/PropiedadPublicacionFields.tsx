@@ -26,6 +26,9 @@ import {
 // propósito: recibe la fila de Listing tal cual, con Decimal y demás.
 export type PublicacionDefaults = { [campo: string]: unknown; videos?: { url: string }[] };
 
+// Desplegable Sí / No / Sin dato: distingue "no" de "no se cargó".
+const SI_NO = [{ value: "true", label: "Sí" }, { value: "false", label: "No" }];
+
 const txt = (v: unknown) => (v === null || v === undefined ? "" : String(v));
 
 function Campo({ label, children, ancho = 1 }: { label: string; children: React.ReactNode; ancho?: 1 | 2 | 4 }) {
@@ -131,10 +134,10 @@ export function PropiedadPublicacionFields({ d = {} }: { d?: PublicacionDefaults
         <div />
         <Numero d={d} name="expenses" label="Expensas (ARS)" decimal />
         <Marca d={d} name="expensesApproximate" label="Expensas aproximadas" />
-        <Opciones d={d} name="aptoCredito" label="Apto crédito" opciones={[{ value: "true", label: "Sí" }, { value: "false", label: "No" }]} vacio="Sin dato" />
+        <Opciones d={d} name="aptoCredito" label="Apto crédito" opciones={SI_NO} vacio="Sin dato" />
         <div />
         <Marca d={d} name="aptoProfesional" label="Apto profesional" />
-        <Marca d={d} name="aceptaMascotas" label="Acepta mascotas" />
+        <Opciones d={d} name="aceptaMascotas" label="Acepta mascotas" opciones={SI_NO} vacio="Sin dato" />
         <Marca d={d} name="ocupada" label="Propiedad ocupada" />
       </Seccion>
 

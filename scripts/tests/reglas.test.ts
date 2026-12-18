@@ -648,6 +648,7 @@ t("coherencia: ascensor y escalera", () => {
 t("coherencia: mascotas, expensas, crédito", () => {
   assert.equal(rc("No se aceptan chicos ni mascotas", { aceptaMascotas: true })[0].tipo, "contradice");
   assert.equal(rc("Se aceptan mascotas", {})[0].tipo, "falta");
+  assert.equal(rc("Se aceptan mascotas", { aceptaMascotas: false })[0].tipo, "contradice");
   assert.deepEqual(rc("No se aceptan mascotas", {}), []);
   assert.equal(rc("No tiene expensas", { expenses: 30000 })[0].tipo, "contradice");
   assert.equal(rc("Apto crédito", { aptoCredito: false })[0].tipo, "contradice");
