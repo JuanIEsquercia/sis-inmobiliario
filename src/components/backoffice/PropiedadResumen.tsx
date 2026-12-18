@@ -70,7 +70,7 @@ export function PropiedadResumen({ p }: { p: Ficha }) {
           ["Expensas", p.expenses ? `ARS ${Number(p.expenses).toLocaleString("es-AR")}${p.expensesApproximate ? " aprox." : ""}` : null],
           ["Apto crédito", p.aptoCredito === null || p.aptoCredito === undefined ? null : p.aptoCredito ? "Sí" : "No"],
           ["Apto profesional", txt(p.aptoProfesional)],
-          ["Acepta mascotas", txt(p.aceptaMascotas)],
+          ["Acepta mascotas", p.aceptaMascotas === null || p.aceptaMascotas === undefined ? null : p.aceptaMascotas ? "Sí" : "No"],
           ["Ocupada", txt(p.ocupada)],
           ["Depósito (meses)", esAlquiler ? txt(p.depositMonths) : null],
           ["Impuestos a cargo de", esAlquiler ? etiqueta(A_CARGO_DE, p.taxesPaidBy) : null],

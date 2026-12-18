@@ -65,7 +65,7 @@ El borrador es tan completo como los datos de la ficha: con subtipo, piso, insta
 
 Dos reglas de la plantilla:
 
-- **Solo afirma lo cargado.** Un dato vacío no se convierte en "no tiene": sin ascensores cargados no escribe "Acceso por escalera" (sí con 0), y mascotas o expensas sin cargar salen como `[completar]` en vez de "No se aceptan mascotas" / "No tiene expensas". La casilla de mascotas sin marcar no distingue "no" de "sin dato"; pasarla a un desplegable Sí / No / Sin dato (como Apto crédito) queda como mejora, sin cambio de base.
+- **Solo afirma lo cargado.** Un dato vacío no se convierte en "no tiene": sin ascensores cargados no escribe "Acceso por escalera" (sí con 0), y mascotas o expensas sin cargar salen como `[completar]` en vez de "No se aceptan mascotas" / "No tiene expensas". "Acepta mascotas" es un desplegable Sí / No / Sin dato (como Apto crédito) desde el 2026-12-18; antes era una casilla, que sin marcar guardaba "no" aunque nadie lo hubiera cargado.
 - **Un concepto, una línea.** Lo que la ficha guarda en dos lugares se junta: ascensores y el amenity "Ascensor"; el desplegable de calefacción y las instalaciones (aire, tiro balanceado, radiadores, losa/piso radiante, hogar); agua caliente y Termotanque / Calefón; Lavadero en instalaciones y amenities.
 
 ## Control de coherencia

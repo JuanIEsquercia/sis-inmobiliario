@@ -69,6 +69,8 @@ function datosParaPlantilla(form: HTMLFormElement | null | undefined): DatosPlan
     const el = form?.elements.namedItem(name);
     return el instanceof HTMLInputElement ? el.checked : false;
   };
+  // Desplegable Sí / No / Sin dato.
+  const siNo = (name: string) => (valor(name) === "true" ? true : valor(name) === "false" ? false : null);
   const marcadas = (name: string) =>
     Array.from(form?.querySelectorAll<HTMLInputElement>(`input[type="checkbox"][name="${name}"]:checked`) ?? []).map((i) => i.value);
   return {
@@ -99,12 +101,9 @@ function datosParaPlantilla(form: HTMLFormElement | null | undefined): DatosPlan
     installations: marcadas("installations"),
     services: marcadas("services"),
     buildingAmenities: marcadas("buildingAmenities"),
-    // Desplegable Sí / No / Sin dato.
-    aptoCredito: valor("aptoCredito") === "true" ? true : valor("aptoCredito") === "false" ? false : null,
+    aptoCredito: siNo("aptoCredito"),
     aptoProfesional: marcado("aptoProfesional"),
-    // La casilla sin marcar no distingue "no" de "no lo cargué": la
-    // plantilla lo pide completar en vez de afirmar que no se aceptan.
-    aceptaMascotas: marcado("aceptaMascotas") ? true : null,
+    aceptaMascotas: siNo("aceptaMascotas"),
     gatedCommunity: marcado("gatedCommunity"),
     depositMonths: numero("depositMonths"),
     taxesPaidBy: valor("taxesPaidBy") || null,
