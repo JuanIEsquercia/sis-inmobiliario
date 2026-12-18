@@ -63,4 +63,20 @@ Lo que la ficha no tiene como dato sale como `[completar: ...]`: destacados que 
 
 El borrador es tan completo como los datos de la ficha: con subtipo, piso, instalaciones y superficies cargados sale casi listo; con la ficha vacía sale el esqueleto.
 
+Dos reglas de la plantilla:
+
+- **Solo afirma lo cargado.** Un dato vacío no se convierte en "no tiene": sin ascensores cargados no escribe "Acceso por escalera" (sí con 0), y mascotas o expensas sin cargar salen como `[completar]` en vez de "No se aceptan mascotas" / "No tiene expensas". La casilla de mascotas sin marcar no distingue "no" de "sin dato"; pasarla a un desplegable Sí / No / Sin dato (como Apto crédito) queda como mejora, sin cambio de base.
+- **Un concepto, una línea.** Lo que la ficha guarda en dos lugares se junta: ascensores y el amenity "Ascensor"; el desplegable de calefacción y las instalaciones (aire, tiro balanceado, radiadores, losa/piso radiante, hogar); agua caliente y Termotanque / Calefón; Lavadero en instalaciones y amenities.
+
+## Control de coherencia
+
+_Desde el 2026-12-17._
+
+Debajo del editor, avisos que se recalculan al cambiar cualquier dato del formulario (`src/lib/coherencia-descripcion.ts`). No impiden guardar:
+
+- **No coincide con la ficha** (rojo): el título dice VENDE y la ficha es de alquiler; dice 3 dormitorios y la ficha tiene 2; "piso 3 por escalera" con ascensor cargado; "no se aceptan mascotas" con la casilla marcada; "no tiene expensas" con monto; apto crédito al revés; "sin cochera" con cocheras; piso distinto.
+- **Está en la descripción pero no en la ficha** (gris): menciona aire, pileta, cochera, ascensor, mascotas, apto crédito o profesional, piso, dormitorios o baños y la ficha no lo tiene cargado. Sin el dato la propiedad no aparece en los filtros.
+
+Es conservador a propósito: dormitorios y baños se comparan con el número del título o con un único renglón que los mencione; listas por ambiente ("Un dormitorio… / 3 dormitorios…") o renglones que suman ("un baño y uno social") no se cuentan. Probado sobre las 302 descripciones de producción el 2026-12-17: 90 fichas con algún aviso: 3 diferencias reales (#90, #139, #182) y el resto datos para cargar (sobre todo aire, cochera, pileta y piso).
+
 **Más adelante (sin hacer):** pasar a campos de la ficha los datos que hoy salen como `[completar]` (permuta, financiación, contrato, destacados) y un texto estándar de requisitos editable desde Sitio. Para eso hacen falta columnas nuevas en la base. Opcionalmente, una IA que redacte o sugiera destacados a partir de las fotos.

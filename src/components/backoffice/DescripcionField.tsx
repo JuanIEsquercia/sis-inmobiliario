@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   MARCADORES,
   completarDescripcion,
@@ -9,6 +9,7 @@ import {
   type DatosParaDescripcion,
 } from "@/lib/descripcion";
 import { armarDescripcion, lineasPorCompletar, type DatosPlantilla } from "@/lib/plantilla-descripcion";
+import { revisarCoherencia, type AvisoCoherencia } from "@/lib/coherencia-descripcion";
 
 // Descripción de la ficha con marcadores ({precio}, {expensas},
 // {direccion}) que el sitio completa con los datos de la ficha al
@@ -23,6 +24,10 @@ import { armarDescripcion, lineasPorCompletar, type DatosPlantilla } from "@/lib
 //   los datos del formulario (ver plantilla-descripcion.ts). Lo que falta
 //   sale como "[completar: ...]" y el servidor no deja guardar hasta que
 //   se resuelva.
+// - Control de coherencia: avisa si el texto contradice la ficha o
+//   menciona algo que la ficha no tiene cargado (ver
+//   coherencia-descripcion.ts). Se recalcula al cambiar cualquier dato del
+//   formulario. No impide guardar.
 
 // Lee del formulario los campos que usan los marcadores.
 function datosDelFormulario(form: HTMLFormElement | null | undefined): DatosParaDescripcion {
@@ -115,6 +120,23 @@ export function DescripcionField({ defaultValue }: { defaultValue: string }) {
   const [vista, setVista] = useState<string | null>(null);
   const [aviso, setAviso] = useState<string | null>(null);
   const ref = useRef<HTMLTextAreaElement>(null);
+  const [coherencia, setCoherencia] = useState<AvisoCoherencia[]>([]);
+
+  // Lee el texto del propio campo (no del estado) porque corre desde un
+  // evento del formulario.
+  useEffect(() => {
+    const form = ref.current?.form;
+    if (!form) return;
+    const revisar = () => setCoherencia(revisarCoherencia(ref.current?.value ?? "", datosParaPlantilla(form)));
+    const inicial = requestAnimationFrame(revisar);
+    form.addEventListener("change", revisar);
+    return () => {
+      cancelAnimationFrame(inicial);
+      form.removeEventListener("change", revisar);
+    };
+  }, []);
+  const contradice = coherencia.filter((a) => a.tipo === "contradice");
+  const falta = coherencia.filter((a) => a.tipo === "falta");
 
   const escritos = preciosEscritos(texto);
   const porCompletar = lineasPorCompletar(texto);
@@ -130,6 +152,7 @@ export function DescripcionField({ defaultValue }: { defaultValue: string }) {
     }
     const borrador = armarDescripcion(datos);
     setTexto(borrador);
+    setCoherencia(revisarCoherencia(borrador, datos));
     setVista(null);
     const faltan = lineasPorCompletar(borrador).length;
     setAviso(
@@ -236,6 +259,22 @@ export function DescripcionField({ defaultValue }: { defaultValue: string }) {
           Faltan completar {porCompletar.length} línea(s) del borrador. No se puede guardar hasta resolverlas:
           <ul className="mt-1 list-disc pl-5">
             {porCompletar.map((l, i) => <li key={i}>{l}</li>)}
+          </ul>
+        </div>
+      )}
+      {contradice.length > 0 && (
+        <div className="rounded-lg border border-red-500/40 bg-red-500/10 p-3 text-xs text-foreground">
+          La descripción no coincide con la ficha. Corregí el texto o el dato que esté mal:
+          <ul className="mt-1 list-disc pl-5">
+            {contradice.map((a, i) => <li key={i}>{a.mensaje}</li>)}
+          </ul>
+        </div>
+      )}
+      {falta.length > 0 && (
+        <div className="rounded-lg border border-border bg-surface p-3 text-xs text-muted">
+          Está en la descripción pero no cargado en la ficha (sin el dato no aparece en los filtros del sitio):
+          <ul className="mt-1 list-disc pl-5">
+            {falta.map((a, i) => <li key={i}>{a.mensaje}</li>)}
           </ul>
         </div>
       )}
