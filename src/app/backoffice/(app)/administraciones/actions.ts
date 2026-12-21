@@ -11,7 +11,6 @@ import {
   requireAdmin,
   assertContractInScope,
   assertPaymentInScope,
-  getContractGroupScope,
 } from "@/lib/auth";
 import type { ActionResult } from "@/app/backoffice/(app)/usuarios/actions";
 import {
@@ -148,38 +147,29 @@ export async function createContract(formData: FormData): Promise<ActionResult |
   redirect(`/backoffice/administraciones/${contract.id}`);
 }
 
-// En qué cartera (ContractGroup) entra un contrato nuevo. Antes nacían
-// todos sin grupo y quedaban fuera de la vista de cualquier agente con
-// cartera — incluido el que lo acababa de cargar.
+// En qué cartera (ContractGroup) entra un contrato nuevo. La cartera
+// define quién lo administra (ver ContractGroupScope en auth.ts), así
+// que un contrato administrado no puede nacer sin ella: quedaría sin
+// encargado.
 //   - Colocación (no se administra): sin cartera, como siempre.
-//   - "Sin cartera" elegido a propósito ("none"): sin cartera — quien lo
-//     cargó lo sigue viendo (ver ContractGroupScope en auth.ts).
-//   - Sin restricción ("all"): la que elija en el campo, o ninguna.
-//   - Un solo grupo: el campo viene preseleccionado con ese; si llegara
-//     vacío igual se usa ese.
-//   - Varios grupos: el elegido es obligatorio y tiene que ser suyo.
-//   - Ningún grupo: sin cartera — igual lo ve por haberlo cargado.
-// Una renovación ignora esto y hereda la cartera del contrato que renueva.
+//   - Renovación: hereda la del contrato que renueva (ver más abajo).
+//   - Administrado: la cartera es obligatoria, y puede ser cualquiera —
+//     quien carga (por ejemplo, el vendedor) elige la del encargado que
+//     lo va a administrar, no necesariamente una suya. Él sigue viendo
+//     la ficha en lectura por haberlo cargado.
 // El campo no es `required` en el navegador a propósito: también aparece
 // en las colocaciones, donde no aplica; por eso se valida acá.
 async function resolverCarteraDelAlta(
-  profile: Awaited<ReturnType<typeof requirePermission>>,
   formData: FormData,
-  isAdministered: boolean
+  isAdministered: boolean,
+  esRenovacion: boolean
 ): Promise<number | null> {
-  if (!isAdministered) return null;
-  if (formData.get("groupId") === "none") return null;
+  if (!isAdministered || esRenovacion) return null;
   const elegida = optionalInt(formData.get("groupId"));
-  const scope = await getContractGroupScope(profile);
-
-  if (scope === "all") return elegida;
-  if (elegida !== null) {
-    if (!scope.groupIds.includes(elegida)) throw new Error("No pertenecés a la cartera elegida. Elegí una de las tuyas.");
-    return elegida;
-  }
-  if (scope.groupIds.length === 1) return scope.groupIds[0];
-  if (scope.groupIds.length > 1) throw new Error('Elegí en qué cartera va este contrato (campo "Cartera").');
-  return null;
+  if (elegida === null) throw new Error('Elegí qué cartera va a administrar este contrato (campo "Cartera").');
+  const existe = await withRetry(() => prisma.contractGroup.findUnique({ where: { id: elegida }, select: { id: true } }));
+  if (!existe) throw new Error("La cartera elegida no existe. Elegí otra.");
+  return elegida;
 }
 
 async function validarYCrearContrato(
@@ -247,7 +237,10 @@ async function validarYCrearContrato(
   const commissionCurrency = optionalStr(formData.get("commissionCurrency")) ?? currency;
   const earnedAt = optionalStr(formData.get("earnedAt")) ? requiredDate(formData.get("earnedAt"), "Fecha de cierre") : startDate;
 
-  const carteraDelAlta = await resolverCarteraDelAlta(profile, formData, isAdministered);
+  // Renovar es administrar: solo el encargado de la cartera del contrato
+  // que se renueva (el vendedor o el captador ven la ficha en lectura).
+  if (renewedFromContractId) await assertContractInScope(renewedFromContractId, profile);
+  const carteraDelAlta = await resolverCarteraDelAlta(formData, isAdministered, !!renewedFromContractId);
 
   // Se valida antes de la transacción para cortar con un mensaje claro y
   // sin crear nada (el mes futuro lo rechaza saldarLiquidacionesEnTx).

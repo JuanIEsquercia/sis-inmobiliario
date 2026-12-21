@@ -30,7 +30,6 @@ export default async function NuevoContratoPage({ searchParams }: PageProps) {
     sourceContractId && Number.isFinite(sourceContractId) ? getContractById(sourceContractId, scope) : null,
   ]);
   const extraConcepts = concepts.filter((c) => !c.isSystem);
-  const sinRestriccion = scope === "all";
 
   // Colocar un inquilino nuevo y renovarle el contrato a uno que ya
   // estaba son unidades de negocio distintas para la comisión — cada
@@ -40,7 +39,7 @@ export default async function NuevoContratoPage({ searchParams }: PageProps) {
   const [carteras, commissionScheme] = await Promise.all([
     // Una renovación hereda la cartera del contrato que renueva — no se
     // pregunta (ver resolverCarteraDelAlta en ../actions).
-    sourceContract ? Promise.resolve([]) : getCarterasParaAlta(scope),
+    sourceContract ? Promise.resolve([]) : getCarterasParaAlta(),
     getActiveCommissionScheme(isRenewal ? "RENOVACION" : "ALQUILER"),
   ]);
 
@@ -151,31 +150,23 @@ export default async function NuevoContratoPage({ searchParams }: PageProps) {
           />
         )}
 
-        {/* Cartera: a qué grupo va el contrato si se administra. Siempre
-            visible y editable: con un solo grupo viene preseleccionado (el
-            caso común, un clic menos) pero se puede cambiar o dejar "Sin
-            cartera"; con varios hay que elegir. Sin grupos no se muestra:
-            igual lo vas a ver por haberlo cargado. */}
+        {/* Cartera: qué grupo administra el contrato. Obligatoria si se
+            administra (sin cartera quedaría sin encargado); se puede
+            elegir cualquiera, no solo las propias. En una colocación no
+            aplica y se ignora. Una renovación hereda la del contrato que
+            renueva y no la pregunta. */}
         {carteras.length > 0 && (
           <div className="flex flex-col gap-1.5 sm:max-w-sm">
             <label htmlFor="groupId" className="text-sm font-medium text-foreground">
-              Cartera <span className="font-normal text-muted">(solo si se administra)</span>
+              Cartera <span className="font-normal text-muted">(obligatoria si se administra)</span>
             </label>
-            <select
-              id="groupId"
-              name="groupId"
-              defaultValue={carteras.length === 1 && !sinRestriccion ? String(carteras[0].id) : ""}
-              className="field"
-            >
-              {/* "" = no eligió (con varias carteras el alta lo pide);
-                  "none" = eligió a propósito no asignar ninguna. */}
-              {carteras.length > 1 && !sinRestriccion && <option value="">Elegí la cartera</option>}
+            <select id="groupId" name="groupId" defaultValue="" className="field">
+              <option value="">Elegí quién lo administra</option>
               {carteras.map((g) => (
                 <option key={g.id} value={g.id}>
                   {g.name}
                 </option>
               ))}
-              <option value={sinRestriccion ? "" : "none"}>Sin cartera</option>
             </select>
           </div>
         )}

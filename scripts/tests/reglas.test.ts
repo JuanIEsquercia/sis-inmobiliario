@@ -15,6 +15,7 @@ import * as N from "../../src/lib/navegacion";
 import * as D from "../../src/lib/descripcion";
 import * as PL from "../../src/lib/plantilla-descripcion";
 import { revisarCoherencia } from "../../src/lib/coherencia-descripcion";
+import { armarRendicion, filaDeRendicion, type LiquidacionParaRendir } from "../../src/lib/rendicion";
 import { planFotosDesdeAdinco } from "../../src/lib/fotos-adinco";
 
 let n = 0;
@@ -663,6 +664,56 @@ t("coherencia: cochera, aire, pileta, piso", () => {
   assert.deepEqual(rc("Piso radiante", { heating: "Losa radiante" }), []);
   assert.equal(rc("SUM + Piscina", {})[0].tipo, "falta");
   assert.equal(rc("Piso 2 por escalera", { addressFloor: "1", buildingMainElevators: 0 })[0].mensaje, "La descripción dice piso 2 y la ficha dice piso 1.");
+});
+
+// Rendición de cuentas al propietario.
+const liq = (d: Partial<LiquidacionParaRendir> = {}): LiquidacionParaRendir => ({
+  contractId: 1, paymentId: 10, unidad: "A1", direccion: "Córdoba 1050", inquilino: "Inq", titular: "Tit",
+  feePercent: 5, currency: "ARS", status: "PAGADO", saldadaPreSistema: false,
+  items: [{ concepto: "Alquiler", monto: 600000, esAlquiler: true }, { concepto: "Expensas", monto: 50000, esAlquiler: false }],
+  cobros: [{ monto: 650000, recibio: "PROPIETARIO" }], comisionCobrada: false, giradoAlPropietario: false, ...d,
+});
+t("rendición: cobró el propietario, nos debe la comisión (solo sobre el alquiler)", () => {
+  const f = filaDeRendicion(liq());
+  assert.equal(f.comision, 30000);
+  assert.equal(f.comisionACobrar, 30000);
+  assert.equal(f.aGirar, 0);
+  assert.equal(filaDeRendicion(liq({ comisionCobrada: true })).comisionACobrar, 0);
+});
+t("rendición: cobró la inmobiliaria, se gira el neto", () => {
+  const f = filaDeRendicion(liq({ cobros: [{ monto: 650000, recibio: "INMOBILIARIA" }], comisionCobrada: true }));
+  assert.equal(f.aGirar, 620000);
+  assert.equal(f.comisionACobrar, 0);
+  assert.equal(filaDeRendicion(liq({ cobros: [{ monto: 650000, recibio: "INMOBILIARIA" }], giradoAlPropietario: true })).aGirar, 0);
+});
+t("rendición: parcial e impago no generan comisión", () => {
+  const p = filaDeRendicion(liq({ status: "PARCIAL", cobros: [{ monto: 300000, recibio: "PROPIETARIO" }] }));
+  assert.equal(p.estado, "parcial");
+  assert.equal(p.comision, 0);
+  assert.equal(p.saldoImpago, 350000);
+  const i = filaDeRendicion(liq({ status: "ATRASADO", cobros: [] }));
+  assert.equal(i.estado, "impago");
+  assert.equal(i.saldoImpago, 650000);
+});
+t("rendición: descuentos y casos sin plata por el sistema", () => {
+  const d = filaDeRendicion(liq({ items: [{ concepto: "Alquiler", monto: 600000, esAlquiler: true }, { concepto: "Arreglo", monto: -40000, esAlquiler: false }], cobros: [{ monto: 560000, recibio: "PROPIETARIO" }] }));
+  assert.deepEqual(d.descuentos, [{ concepto: "Arreglo", monto: -40000 }]);
+  assert.equal(d.comision, 30000);
+  assert.equal(filaDeRendicion(liq({ saldadaPreSistema: true })).estado, "pre-sistema");
+  assert.equal(filaDeRendicion(liq({ paymentId: null, status: null, items: [], cobros: [] })).estado, "sin-liquidacion");
+});
+t("rendición: totales y resultado por titular", () => {
+  const r = armarRendicion([
+    liq({ contractId: 1, titular: "B" }),
+    liq({ contractId: 2, titular: "A", cobros: [{ monto: 650000, recibio: "INMOBILIARIA" }], comisionCobrada: true }),
+    liq({ contractId: 3, titular: "A", status: "ATRASADO", cobros: [] }),
+  ]);
+  assert.deepEqual(r.porTitular.map((g) => g.titular), ["A", "B"]);
+  assert.equal(r.totales.aGirar, 620000);
+  assert.equal(r.totales.comisionACobrar, 30000);
+  assert.equal(r.totales.resultado, 590000);
+  assert.equal(r.totales.impago, 650000);
+  assert.equal(r.totales.cobrado, 1300000);
 });
 
 console.log(`\n${n} pruebas OK`);

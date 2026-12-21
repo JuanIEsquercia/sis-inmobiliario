@@ -45,6 +45,7 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/backoffice/administraciones/liquidaciones", label: "Liquidaciones" },
       { href: "/backoffice/administraciones/actualizaciones", label: "Actualizaciones" },
       { href: "/backoffice/administraciones/morosidad", label: "Morosidad" },
+      { href: "/backoffice/administraciones/rendiciones", label: "Rendiciones" },
     ],
   },
   {

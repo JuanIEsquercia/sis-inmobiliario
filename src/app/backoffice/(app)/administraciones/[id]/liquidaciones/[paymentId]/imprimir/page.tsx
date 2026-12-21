@@ -149,10 +149,11 @@ export default async function ImprimirLiquidacionPage({ params, searchParams }: 
         </table>
       </div>
 
-      {/* Sección de Totales — igual para las dos copias: el inquilino
-          también tiene que ver cuánto se retiene y cuánto le corresponde
-          al propietario, sobre todo cuando es él quien divide la
-          transferencia (ver tenantPaysCommission más abajo). */}
+      {/* Sección de Totales. La comisión de administración es un acuerdo
+          entre el propietario y la inmobiliaria: solo va en la copia del
+          propietario. La del inquilino muestra únicamente el total a
+          pagar (si divide la transferencia, ver tenantPaysCommission más
+          abajo, ve el monto de honorarios pero no el %). */}
       <div className="mb-10 flex flex-col items-end">
         <div className="w-full sm:w-80 bg-neutral-50 rounded-2xl p-6 border border-neutral-200">
           <div className="flex flex-col gap-3 text-sm">
@@ -160,10 +161,12 @@ export default async function ImprimirLiquidacionPage({ params, searchParams }: 
               <span>Total Alquiler / Liquidación</span>
               <span className="font-medium text-neutral-800">{payment.currency} {fmtMoney(total)}</span>
             </div>
-            <div className="flex justify-between text-neutral-500">
-              <span>Comisión de Administración ({payment.contract.managementFeePercent?.toString() ?? "0"}%)</span>
-              <span>− {payment.currency} {fmtMoney(managementFee)}</span>
-            </div>
+            {isPropietario && (
+              <div className="flex justify-between text-neutral-500">
+                <span>Comisión de Administración ({payment.contract.managementFeePercent?.toString() ?? "0"}%)</span>
+                <span>− {payment.currency} {fmtMoney(managementFee)}</span>
+              </div>
+            )}
             <div className="border-t border-neutral-200 pt-3 flex justify-between items-center">
               <span className="font-bold text-neutral-800 text-base">
                 {isPropietario ? "Neto Propietario" : "Total a Pagar"}
@@ -214,7 +217,7 @@ export default async function ImprimirLiquidacionPage({ params, searchParams }: 
                 {(payment.contract.commissionAlias || payment.contract.commissionCBU) && (
                   <div className="bg-white rounded-xl border border-neutral-100 p-4">
                     <div className="flex items-center justify-between mb-2.5">
-                      <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">A la inmobiliaria (comisión)</span>
+                      <span className="text-xs font-bold uppercase tracking-wider text-neutral-500">A la inmobiliaria (honorarios de administración)</span>
                       <span className="text-sm font-bold text-neutral-800">{payment.currency} {fmtMoney(managementFee)}</span>
                     </div>
                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 font-mono text-xs">
