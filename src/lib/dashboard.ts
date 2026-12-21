@@ -40,6 +40,25 @@ function mergeAmounts(...groups: CurrencyAmount[][]): CurrencyAmount[] {
   return [...byCurrency.entries()].map(([currency, amount]) => ({ currency, amount }));
 }
 
+// Comisiones de alquiler que se cobran de una vez, sin cuotas: las
+// renovaciones (no tienen esquema de cuotas) y las colocaciones a las que
+// todavía no se les cargó el cronograma. Estas últimas antes no se
+// contaban: Caja las mostraba como "Pendiente" por el total y el panel
+// las ignoraba, así que los dos totales no coincidían.
+function comisionSinCuotasPendiente(propia: object, extra: object = {}) {
+  return {
+    AND: [
+      {
+        cashMovement: null,
+        amount: { gt: 0 },
+        OR: [{ origin: "RENOVACION" as const }, { origin: "ALQUILER" as const, installments: { none: {} } }],
+      },
+      propia,
+      extra,
+    ],
+  };
+}
+
 // Comisión de alquiler tiene dos vías de cobro distintas según el
 // origen (ver confirmarCobroComisionAlquiler / registrarCronogramaAlquiler):
 // una colocación (origin ALQUILER) siempre pasa por CommissionInstallment
@@ -100,10 +119,10 @@ export async function getPendingCollectionsSummary(agentId: string | null = null
         _sum: { amount: true },
       }),
       prisma.commissionInstallment.groupBy({ by: ["rentalCommissionId"], where: { source: "ALQUILER", status: "PENDIENTE", ...deAlquiler } }),
-      prisma.rentalCommission.count({ where: { origin: "RENOVACION", cashMovement: null, ...comisionPropia } }),
+      prisma.rentalCommission.count({ where: comisionSinCuotasPendiente(comisionPropia) }),
       prisma.rentalCommission.groupBy({
         by: ["currency"],
-        where: { origin: "RENOVACION", cashMovement: null, ...comisionPropia },
+        where: comisionSinCuotasPendiente(comisionPropia),
         _sum: { amount: true },
       }),
       prisma.appraisal.count({ where: { cashMovement: null, ...tasacionPropia } }),
@@ -269,7 +288,7 @@ export async function getUnifiedPendingList(
       // fecha (earnedAt / completedAt) es cuándo se devengó el trabajo,
       // que ya pasó — nunca hay futuras.
       prisma.rentalCommission.findMany({
-        where: { origin: "RENOVACION", cashMovement: null, ...comisionPropia },
+        where: comisionSinCuotasPendiente(comisionPropia),
         include: { contract: { include: { unit: true } } },
         orderBy: { earnedAt: "asc" },
         take,
@@ -328,7 +347,7 @@ export async function getUnifiedPendingList(
       type: "ALQUILER",
       id: r.id,
       label: `${r.contract.unit.propertyCode} — ${r.contract.unit.address}`,
-      sublabel: "Renovación",
+      sublabel: r.origin === "RENOVACION" ? "Renovación" : "Sin cronograma de cuotas",
       amount: Number(r.amount),
       currency: r.currency,
       dueDate: r.earnedAt,
@@ -460,12 +479,12 @@ export const getAlertsSummary = cache(async function getAlertsSummary(
           })
         : Promise.resolve([]),
       perms.canCaja
-        ? prisma.rentalCommission.count({ where: { origin: "RENOVACION", cashMovement: null, earnedAt: { lt: now }, ...comisionPropia } })
+        ? prisma.rentalCommission.count({ where: comisionSinCuotasPendiente(comisionPropia, { earnedAt: { lt: now } }) })
         : Promise.resolve(0),
       perms.canCaja
         ? prisma.rentalCommission.groupBy({
             by: ["currency"],
-            where: { origin: "RENOVACION", cashMovement: null, earnedAt: { lt: now }, ...comisionPropia },
+            where: comisionSinCuotasPendiente(comisionPropia, { earnedAt: { lt: now } }),
             _sum: { amount: true },
           })
         : Promise.resolve([]),
