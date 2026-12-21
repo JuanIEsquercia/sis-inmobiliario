@@ -1,9 +1,9 @@
 // Datos para la rendición de cuentas (ver rendicion.ts, que hace las
 // cuentas sin tocar la base).
 //
-// Vista previa: mientras no exista la ficha "Rendir a" (ver
-// docs/plan-rendiciones.md, paso 2), se rinde por grupo de contratos y,
-// opcionalmente, por titular. Siempre dentro de lo que el usuario
+// Se rinde por grupo de contratos y por uno o más titulares elegidos en
+// el momento (no hay una ficha fija de propietario, ver
+// docs/plan-rendiciones.md). Siempre dentro de lo que el usuario
 // ADMINISTRA (contractGroupWhere): la rendición es administración.
 
 import { prisma } from "@/lib/prisma";

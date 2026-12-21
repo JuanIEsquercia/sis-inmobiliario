@@ -11,8 +11,8 @@ import { MESES, fmtMoney, leerFiltro, type ParamsRendicion } from "../filtro";
 // formato de estado de cuenta: tres números arriba, una tabla con un
 // renglón por unidad (el detalle de conceptos en gris debajo), lo
 // pendiente aparte y el cierre. Blanco y negro; el rojo de la marca solo
-// en el resultado. Vista previa: no queda guardada ni numerada (ver
-// docs/plan-rendiciones.md, paso 3).
+// en el resultado. No queda guardada ni numerada (ver
+// docs/plan-rendiciones.md, "Más adelante").
 
 const fmtFecha = new Intl.DateTimeFormat("es-AR", { dateStyle: "long", timeZone: "America/Argentina/Buenos_Aires" });
 const ROJO = "#c52125";

@@ -7,10 +7,10 @@ import { conDesde } from "@/lib/navegacion";
 import { TitularesPicker } from "@/components/backoffice/TitularesPicker";
 import { ESTADOS, MESES, fmtMoney, leerFiltro, queryDe, type ParamsRendicion } from "./filtro";
 
-// Rendición de cuentas al propietario — VISTA PREVIA: se calcula en el
-// momento con las liquidaciones del período y no se guarda. Hasta que
-// exista la ficha "Rendir a" (docs/plan-rendiciones.md) se rinde por
-// grupo de contratos y/o por uno o más titulares juntos.
+// Rendición de cuentas al propietario: se calcula en el momento con las
+// liquidaciones del período y no se guarda. No hay una ficha fija de
+// propietario: quien administra elige el grupo y uno o más titulares
+// cada vez (ver docs/plan-rendiciones.md).
 
 const ESTA_PANTALLA = "/backoffice/administraciones/rendiciones";
 
@@ -39,7 +39,7 @@ export default async function RendicionesPage({ searchParams }: PageProps) {
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Rendición de cuentas</h1>
         <p className="mt-1 text-xs sm:text-sm text-muted">
           Lo que pasó en el mes con los alquileres de un propietario: qué se cobró, a quién entró, la comisión y el
-          saldo. Vista previa: se calcula con los datos actuales y todavía no se guarda.
+          saldo. Se calcula con los datos actuales de las liquidaciones; no queda guardada.
         </p>
       </div>
 
