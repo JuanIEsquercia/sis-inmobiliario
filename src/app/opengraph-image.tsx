@@ -32,7 +32,7 @@ export default async function Image() {
           background: "#ffffff",
         }}
       >
-        {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse (satori) no soporta next/image */}
+        { }
         <img src={logoSrc} alt="" width={420} height={311} style={{ objectFit: "contain" }} />
         <div
           style={{

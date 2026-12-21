@@ -503,7 +503,7 @@ export async function traerFotosDeAdinco(
       .map((o) => ("id" in o ? o.id : idPorUrl.get(o.url)))
       .filter((x): x is number => x !== undefined && existentes.has(x));
     await renumerar(id, idsEnOrden);
-    revalidatePath("/propiedades");
+    revalidarFicha(id);
 
     const partes = [
       entraron > 0 && `${entraron} foto${entraron === 1 ? "" : "s"} nueva${entraron === 1 ? "" : "s"}`,

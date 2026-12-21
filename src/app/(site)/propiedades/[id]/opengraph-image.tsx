@@ -25,6 +25,12 @@ import sharp from "sharp";
 // Node runtime para poder leer el logo de public/ con fs, igual que el
 // opengraph-image del sitio.
 export const runtime = "nodejs";
+// Componer la imagen (sharp + ImageResponse) es caro: queda en caché
+// igual que la ficha (ver page.tsx).
+export const revalidate = 3600;
+export async function generateStaticParams() {
+  return [];
+}
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 export const alt = `Propiedad en ${SITE_NAME}`;
@@ -113,7 +119,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
             background: "#ffffff",
           }}
         >
-          {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse (satori) no soporta next/image */}
+          { }
           <img src={logoSrc} alt="" width={420} height={311} style={{ objectFit: "contain" }} />
         </div>
       ),
@@ -145,7 +151,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
               background: NEGRO,
             }}
           >
-            {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse (satori) no soporta next/image */}
+            { }
             <img
               src={foto}
               alt=""
@@ -238,7 +244,7 @@ export default async function Image({ params }: { params: Promise<{ id: string }
                 padding: "14px 20px",
               }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- ImageResponse (satori) no soporta next/image */}
+              { }
               <img src={logoSrc} alt="" width={150} height={111} style={{ objectFit: "contain" }} />
             </div>
             <div style={{ display: "flex", fontSize: 26, color: "#a8a29e" }}>
