@@ -42,8 +42,10 @@ async function ejecutar(force: boolean) {
     // así que Next la trata como estática — sin esto, un sync real no se
     // vería ahí hasta el próximo revalidate incidental o redeploy.
     // /propiedades no lo necesita (ya es dinámica por leer searchParams).
+    // "layout" invalida todo el sitio: portada, listado, fichas (que
+    // están en caché, ver propiedades/[id]/page.tsx) y sitemap.
     if (!result.skippedUnchanged) {
-      revalidatePath("/");
+      revalidatePath("/", "layout");
     }
 
     // Igual que el botón del backoffice: las fotos que siguen en Adinco
@@ -52,11 +54,7 @@ async function ejecutar(force: boolean) {
     let fotos: Awaited<ReturnType<typeof copiarFotosPendientes>> | { error: string };
     try {
       fotos = await copiarFotosPendientes();
-      if (fotos.copiadas > 0) {
-        revalidatePath("/");
-        revalidatePath("/propiedades");
-        revalidatePath("/propiedades/[id]", "page");
-      }
+      if (fotos.copiadas > 0) revalidatePath("/", "layout");
     } catch (err) {
       fotos = { error: err instanceof Error ? err.message : String(err) };
     }
