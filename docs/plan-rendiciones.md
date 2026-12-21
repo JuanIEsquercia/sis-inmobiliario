@@ -1,6 +1,6 @@
 # Rendición de cuentas a propietarios
 
-_Planificado el 2026-12-21. Estado: hecho en la rama `rendiciones-permisos`, sin cambios de base; falta publicarlo._
+_Planificado el 2026-12-21. Estado: publicado el 2026-12-21, sin cambios de base._
 
 ## Para qué
 
@@ -41,7 +41,7 @@ Ahora:
 - **Ver la colocación** (ficha del contrato en lectura, sin el cronograma de liquidaciones): además, quien lo cargó, el vendedor y el captador (`contractPlacementWhere`, `assertPlacementInScope` para cargar la comisión de colocación).
 - **Alta:** un contrato administrado exige elegir la cartera, y se puede elegir cualquiera (la del encargado que lo va a administrar). Una renovación hereda la del contrato que renueva, y solo la puede hacer el encargado.
 
-Antes de publicarlo hay que asignar grupo a los contratos administrados que no lo tienen (16 al 2026-12-21, casi todos de Córdoba 1050): si no, solo los ve quien tiene `ver_todos`.
+Se publicó con 16 contratos administrados sin grupo (#68, #70, #89–#93, #102–#104, #106–#110, #112). Hasta que se les asigne uno (Usuarios > Grupos de contratos, permiso `administraciones.grupos.gestionar`), solo los administra quien tiene `ver_todos`; vendedor y captador los siguen viendo en solo lectura.
 
 ### Rendiciones
 

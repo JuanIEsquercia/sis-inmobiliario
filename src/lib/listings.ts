@@ -1,4 +1,5 @@
 import { cache } from "react";
+import { unstable_cache } from "next/cache";
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
 import { PROPERTY_TYPES } from "@/lib/property-types";
@@ -319,18 +320,31 @@ const listingDetailSelect = {
   videos: true,
 } satisfies Prisma.ListingSelect;
 
+// Las ciudades con propiedades publicadas, para el buscador. Se pedía en
+// cada visita al listado y era la consulta que más tiempo de base
+// consumía: `distinct` de Prisma trae todas las filas y deduplica en
+// memoria. Ahora agrupa en la base y queda en caché una hora (se
+// invalida antes al editar o sincronizar: revalidatePath("/", "layout")).
+const getCiudadesPublicadas = unstable_cache(
+  async () => {
+    const filas = await withRetry(() =>
+      prisma.listing.groupBy({
+        by: ["city"],
+        where: { isActive: true, city: { not: null } },
+        orderBy: { city: "asc" },
+      })
+    );
+    return filas.map((f) => f.city).filter((c): c is string => !!c);
+  },
+  ["ciudades-publicadas"],
+  { revalidate: 3600 }
+);
+
 export async function getFilterOptions() {
-  const cities = await withRetry(() =>
-    prisma.listing.findMany({
-      where: { isActive: true, city: { not: null } },
-      select: { city: true },
-      distinct: ["city"],
-      orderBy: { city: "asc" },
-    })
-  );
+  const cities = await getCiudadesPublicadas();
 
   return {
-    cities: cities.map((c) => c.city).filter((c): c is string => !!c),
+    cities,
     // Lista fija (categorías del feed de Adinco), no derivada de lo que
     // haya publicado actualmente — así el filtro no "desaparece"
     // opciones cuando no hay stock de ese tipo en un momento dado.

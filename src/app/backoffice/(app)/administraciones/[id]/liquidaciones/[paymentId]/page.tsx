@@ -2,7 +2,11 @@ import { notFound } from "next/navigation";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import Link from "next/link";
-import { getPaymentById, paymentBreakdown, ownerSettlement, clientLabel } from "@/lib/alquileres";
+import { getPaymentById, paymentBreakdown, ownerSettlement, clientLabel, deudasAnterioresDe } from "@/lib/alquileres";
+import { prisma } from "@/lib/prisma";
+import { withRetry } from "@/lib/db-retry";
+import { motivoNoEnviar, nombrePeriodo } from "@/lib/imputacion";
+import { AvisoImputacion } from "@/components/backoffice/CobrarDialog";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
 import {
   guardarLiquidacion,
@@ -60,6 +64,12 @@ export default async function LiquidacionDetailPage({ params, searchParams }: Pa
   const cobrado = Number(payment.paidAmount ?? 0);
   const saldo = total - cobrado;
   const settlement = ownerSettlement(payment.partialPayments, managementFee, netForOwner);
+  // Meses anteriores que el inquilino debe: este no se puede enviar, y
+  // lo que pague se imputa primero ahí (ver lib/imputacion.ts).
+  const deuda = isPaid
+    ? []
+    : ((await withRetry(() => deudasAnterioresDe(prisma, [payment.contractId], payment))).get(payment.contractId) ?? []);
+  const deudaParaAviso = deuda.map((d) => ({ periodo: nombrePeriodo(d), saldo: d.saldo }));
 
   return (
     <div className="max-w-6xl w-full mx-auto">
@@ -330,7 +340,12 @@ export default async function LiquidacionDetailPage({ params, searchParams }: Pa
           {/* Botones de Envío / Acciones Generales */}
           {canEdit && !isPaid && (
             <div className="flex flex-col gap-2.5">
-              {payment.status === "PENDIENTE" && (
+              {payment.status === "PENDIENTE" && deuda.length > 0 && (
+                <p className="rounded-lg border border-red-500/30 bg-red-500/5 p-3 text-xs text-red-700 dark:text-red-400">
+                  {motivoNoEnviar(deuda, payment)}
+                </p>
+              )}
+              {payment.status === "PENDIENTE" && deuda.length === 0 && (
                 <ActionForm mensajeExito="Liquidación marcada como enviada" action={marcarLiquidacionEnviada.bind(null, payment.id)} className="w-full">
                   <button
                     type="submit"
@@ -365,6 +380,7 @@ export default async function LiquidacionDetailPage({ params, searchParams }: Pa
                 action={registrarCobro.bind(null, payment.id)}
                 className="flex flex-col gap-3"
               >
+                {deuda.length > 0 && <AvisoImputacion deuda={deudaParaAviso} currency={payment.currency} />}
                 <div className="flex flex-col gap-1">
                   <label htmlFor="amount" className="text-xs text-muted">
                     Monto cobrado ({payment.currency})
@@ -390,8 +406,19 @@ export default async function LiquidacionDetailPage({ params, searchParams }: Pa
                     Medio de cobro
                   </label>
                   <select id="method" name="method" defaultValue="TRANSFERENCIA" required className="field w-full text-sm">
+                    <option value="TRANSFERENCIA">Transferencia</option>
                     <option value="EFECTIVO">Efectivo</option>
-                    <option value="TRANSFERENCIA">Transferencia a propietario</option>
+                  </select>
+                </div>
+                {/* Faltaba: registrarCobro lo exige (ver CobrarDialog), así
+                    que desde acá el cobro no se podía registrar. */}
+                <div className="flex flex-col gap-1">
+                  <label htmlFor="receivedBy" className="text-xs text-muted">
+                    ¿A quién le pagó?
+                  </label>
+                  <select id="receivedBy" name="receivedBy" defaultValue="PROPIETARIO" required className="field w-full text-sm">
+                    <option value="PROPIETARIO">Al propietario (directo)</option>
+                    <option value="INMOBILIARIA">A la inmobiliaria</option>
                   </select>
                 </div>
                 <div className="flex flex-col gap-1">

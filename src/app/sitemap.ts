@@ -4,9 +4,11 @@ import { withRetry } from "@/lib/db-retry";
 import { LISTING_ORDER } from "@/lib/listings";
 import { SITE_URL } from "@/lib/seo";
 
-// Dinámico a propósito — se regenera en cada request (Next lo cachea
-// como cualquier ruta) en vez de congelarse en el build, porque el
-// catálogo de propiedades cambia todos los días con el sync de Adinco.
+// Se regenera cada hora (y al editar una propiedad o correr el sync):
+// sin revalidate, Next lo armaba en el build y quedaba congelado hasta
+// el próximo deploy, aunque el catálogo cambia todos los días.
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const listings = await withRetry(() =>
     prisma.listing.findMany({

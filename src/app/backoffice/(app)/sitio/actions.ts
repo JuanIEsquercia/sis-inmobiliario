@@ -97,11 +97,9 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
     // Storage las fotos que siguen en Adinco: las de las propiedades
     // recién entradas y las que hayan fallado en una corrida anterior.
     const fotos = await copiarFotosConAviso();
-    if (fotos.copiadas > 0) {
-      revalidatePath("/");
-      revalidatePath("/propiedades");
-      revalidatePath("/propiedades/[id]", "page");
-    }
+    // "layout": todo el sitio, fichas incluidas (están en caché, ver
+    // propiedades/[id]/page.tsx).
+    if (fotos.copiadas > 0) revalidatePath("/", "layout");
 
     const archivo = r.feedLastModified ? formatDateTime(r.feedLastModified) : null;
 
@@ -117,7 +115,7 @@ export async function sincronizarFeed(_prev: ActionResult | null, _formData: For
     }
 
     revalidatePath("/backoffice/sitio");
-    revalidatePath("/");
+    revalidatePath("/", "layout");
 
     // Se informan los cuatro números aunque den cero: "0 bajas" dice algo
     // distinto a no mostrar la línea, sobre todo cuando lo que se quiere

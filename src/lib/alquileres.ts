@@ -4,6 +4,7 @@ import type { Prisma } from "@/generated/prisma/client";
 import { contractGroupWhere, contractPlacementWhere, type ContractGroupScope } from "@/lib/auth";
 import { addMonths } from "@/lib/meses";
 import { condicionesDeCodigo } from "@/lib/property-codes";
+import { deudasAnteriores, type DeudaAnterior } from "@/lib/imputacion";
 
 // addMonths vive en lib/meses.ts (módulo puro, sin base) para poder
 // usarlo desde los cálculos de índices y sus tests; se reexporta acá
@@ -877,4 +878,55 @@ export async function getContractGroupById(id: number) {
       },
     })
   );
+}
+
+// Los meses anteriores a (periodYear, periodMonth) que cada contrato
+// todavía debe — ver lib/imputacion.ts. Recibe el cliente para poder
+// usarse dentro de la transacción de un cobro.
+export async function deudasAnterioresDe(
+  db: Prisma.TransactionClient,
+  contractIds: number[],
+  ref: { periodYear: number; periodMonth: number }
+): Promise<Map<number, DeudaAnterior[]>> {
+  const porContrato = new Map<number, DeudaAnterior[]>();
+  if (contractIds.length === 0) return porContrato;
+  const liquidaciones = await db.payment.findMany({
+    where: {
+      contractId: { in: contractIds },
+      status: { not: "PAGADO" },
+      saldadaPreSistema: false,
+      OR: [
+        { periodYear: { lt: ref.periodYear } },
+        { periodYear: ref.periodYear, periodMonth: { lt: ref.periodMonth } },
+      ],
+    },
+    select: {
+      id: true,
+      contractId: true,
+      periodYear: true,
+      periodMonth: true,
+      status: true,
+      saldadaPreSistema: true,
+      items: { select: { amount: true } },
+      partialPayments: { select: { amount: true } },
+    },
+  });
+  for (const id of new Set(liquidaciones.map((l) => l.contractId))) {
+    const deudas = deudasAnteriores(
+      liquidaciones
+        .filter((l) => l.contractId === id)
+        .map((l) => ({
+          id: l.id,
+          periodYear: l.periodYear,
+          periodMonth: l.periodMonth,
+          status: l.status,
+          saldadaPreSistema: l.saldadaPreSistema,
+          total: paymentTotal(l.items),
+          cobrado: l.partialPayments.reduce((s, p) => s + Number(p.amount), 0),
+        })),
+      ref
+    );
+    if (deudas.length > 0) porContrato.set(id, deudas);
+  }
+  return porContrato;
 }

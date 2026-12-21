@@ -17,6 +17,7 @@ import * as PL from "../../src/lib/plantilla-descripcion";
 import { revisarCoherencia } from "../../src/lib/coherencia-descripcion";
 import { armarRendicion, filaDeRendicion, type LiquidacionParaRendir } from "../../src/lib/rendicion";
 import { planFotosDesdeAdinco } from "../../src/lib/fotos-adinco";
+import * as IM from "../../src/lib/imputacion";
 
 let n = 0;
 const t = (nombre: string, fn: () => void) => { fn(); n++; console.log("OK ", nombre); };
@@ -714,6 +715,36 @@ t("rendición: totales y resultado por titular", () => {
   assert.equal(r.totales.resultado, 590000);
   assert.equal(r.totales.impago, 650000);
   assert.equal(r.totales.cobrado, 1300000);
+});
+
+// --- Imputación de pagos: primero la deuda más vieja ---
+const liqI = (id: number, mes: number, status: IM.LiquidacionDeContrato["status"], total: number, cobrado = 0, pre = false): IM.LiquidacionDeContrato =>
+  ({ id, periodYear: 2026, periodMonth: mes, status, saldadaPreSistema: pre, total, cobrado });
+const dic = { id: 12, periodYear: 2026, periodMonth: 12 };
+t("imputación: sin deuda anterior va todo al mes", () => {
+  const deudas = IM.deudasAnteriores([liqI(10, 10, "PAGADO", 100, 100), liqI(11, 11, "PAGADO", 100, 100)], dic);
+  assert.deepEqual(deudas, []);
+  assert.deepEqual(IM.imputarCobro(deudas, dic, 100), [{ paymentId: 12, monto: 100 }]);
+  assert.equal(IM.motivoNoEnviar(deudas, dic), null);
+});
+t("imputación: el pago cubre primero el saldo de noviembre", () => {
+  const deudas = IM.deudasAnteriores([liqI(11, 11, "PARCIAL", 100, 60)], dic);
+  assert.equal(deudas[0].saldo, 40);
+  assert.deepEqual(IM.imputarCobro(deudas, dic, 100), [{ paymentId: 11, monto: 40 }, { paymentId: 12, monto: 60 }]);
+  // Si no alcanza, todo queda en la deuda y diciembre no recibe nada.
+  assert.deepEqual(IM.imputarCobro(deudas, dic, 30), [{ paymentId: 11, monto: 30 }]);
+  assert.match(IM.motivoNoEnviar(deudas, dic)!, /No se puede liquidar Diciembre 2026.*Noviembre 2026 \(debe 40\)/);
+});
+t("imputación: varias deudas, de la más vieja a la más nueva", () => {
+  const deudas = IM.deudasAnteriores([liqI(11, 11, "ENVIADA", 100), liqI(10, 10, "PARCIAL", 100, 50)], dic);
+  assert.deepEqual(deudas.map((d) => d.id), [10, 11]);
+  assert.deepEqual(IM.imputarCobro(deudas, dic, 120), [{ paymentId: 10, monto: 50 }, { paymentId: 11, monto: 70 }]);
+});
+t("imputación: mes sin enviar bloquea; saldada antes del sistema y meses posteriores no cuentan", () => {
+  const sinEnviar = IM.deudasAnteriores([liqI(11, 11, "PENDIENTE", 100)], dic);
+  assert.throws(() => IM.imputarCobro(sinEnviar, dic, 100), /Noviembre 2026, que todavía no se le envió/);
+  assert.match(IM.motivoNoEnviar(sinEnviar, dic)!, /sin enviar al inquilino/);
+  assert.deepEqual(IM.deudasAnteriores([liqI(10, 10, "PENDIENTE", 100, 0, true), liqI(13, 12, "ENVIADA", 100)], { ...dic, periodMonth: 11 }), []);
 });
 
 console.log(`\n${n} pruebas OK`);

@@ -12,6 +12,20 @@ import { AGENCY_PHONE, toWhatsAppLink } from "@/lib/whatsapp";
 import { SITE_NAME, absoluteUrl, truncateDescription } from "@/lib/seo";
 import { breadcrumbJsonLd, jsonLdScript, listingJsonLd, listingPath } from "@/lib/structured-data";
 
+// La ficha se arma una vez y queda en caché (ISR), en vez de consultar
+// la base en cada visita: era la mayor parte de las consultas de todo el
+// sistema (cada visita de una persona o de un buscador eran 3). Se
+// regenera sola cada hora, y al instante cuando se edita una propiedad
+// o corre el sync (revalidatePath("/", "layout")).
+export const revalidate = 3600;
+
+// Vacío a propósito: ninguna ficha se arma en el build, cada una se
+// genera la primera vez que alguien la visita. Es lo que exige Next para
+// que una ruta dinámica use ISR.
+export async function generateStaticParams() {
+  return [];
+}
+
 interface PageProps {
   // El parámetro de la ruta es el CÓDIGO público de la propiedad (la
   // carpeta se sigue llamando [id] por compatibilidad de links viejos,
