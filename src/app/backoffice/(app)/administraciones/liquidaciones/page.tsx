@@ -1,6 +1,9 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/backoffice/ActionForm";
-import { getPaymentsForPeriod, getConcepts, paymentBreakdown, ownerSettlement, clientLabel } from "@/lib/alquileres";
+import { getPaymentsForPeriod, getConcepts, paymentBreakdown, ownerSettlement, clientLabel, deudasAnterioresDe } from "@/lib/alquileres";
+import { prisma } from "@/lib/prisma";
+import { withRetry } from "@/lib/db-retry";
+import { describirDeudas, nombrePeriodo } from "@/lib/imputacion";
 import { requirePermission, getContractGroupScope } from "@/lib/auth";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { CustomMonthPicker } from "@/components/backoffice/CustomMonthPicker";
@@ -61,6 +64,12 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
     canEdit ? getConcepts() : Promise.resolve([]),
   ]);
   const conceptSuggestions = concepts.filter((c) => !c.isSystem).map((c) => c.name);
+  // Qué contratos arrastran deuda de meses anteriores: no se les puede
+  // enviar este mes, y lo que paguen se imputa primero a esa deuda (ver
+  // lib/imputacion.ts).
+  const deudas = await withRetry(() =>
+    deudasAnterioresDe(prisma, [...new Set(payments.map((p) => p.contractId))], { periodYear: year, periodMonth: month })
+  );
 
   // La búsqueda se conserva al moverse de mes.
   function periodHref(m: number, y: number, conBusqueda = true) {
@@ -95,8 +104,18 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
     managementFee: number,
     saldo: number,
     settlement: ReturnType<typeof ownerSettlement>
-  ) => (
+  ) => {
+    const deuda = deudas.get(p.contractId) ?? [];
+    return (
     <div className="flex flex-wrap items-center gap-1.5">
+      {deuda.length > 0 && p.status !== "PAGADO" && (
+        <span
+          title={`Lo que pague se imputa primero a: ${describirDeudas(deuda)}`}
+          className="inline-flex items-center rounded-full border border-red-500/30 bg-red-500/10 px-2 py-0.5 text-[11px] font-semibold text-red-700 dark:text-red-400"
+        >
+          Debe {deuda.map(nombrePeriodo).join(", ")}
+        </span>
+      )}
       {p.status === "PENDIENTE" && (
         <>
           {/* Cargar los montos del mes sin salir de
@@ -120,14 +139,16 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
               notes: i.notes,
             }))}
           />
-          <ActionForm mensajeExito="Liquidación marcada como enviada" action={marcarLiquidacionEnviada.bind(null, p.id)}>
-            <button
-              type="submit"
-              className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface cursor-pointer"
-            >
-              Marcar enviada
-            </button>
-          </ActionForm>
+          {deuda.length === 0 && (
+            <ActionForm mensajeExito="Liquidación marcada como enviada" action={marcarLiquidacionEnviada.bind(null, p.id)}>
+              <button
+                type="submit"
+                className="rounded-lg border border-border px-2.5 py-1.5 text-xs font-medium hover:bg-surface cursor-pointer"
+              >
+                Marcar enviada
+              </button>
+            </ActionForm>
+          )}
         </>
       )}
       {/* Reabrir vive acá y no solo en la ficha: si el
@@ -157,6 +178,7 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
           currency={p.currency}
           total={total}
           saldo={saldo}
+          deudaAnterior={deuda.map((d) => ({ periodo: nombrePeriodo(d), saldo: d.saldo }))}
         />
       )}
       {/* Qué falta hacer depende de a quién le entró la
@@ -242,7 +264,8 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
         </>
       )}
     </div>
-  );
+    );
+  };
 
   return (
     <div className="space-y-6">
