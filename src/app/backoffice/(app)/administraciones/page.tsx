@@ -8,6 +8,7 @@ import { SearchField } from "@/components/backoffice/SearchField";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { asignarContratosAGrupo, finalizarContrato } from "./actions";
+import { FinalizarContratoDialog } from "@/components/backoffice/FinalizarContratoDialog";
 import { conDesde, rutaConParams } from "@/lib/navegacion";
 
 const statusLabels: Record<string, string> = {
@@ -222,23 +223,12 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
                 </div>
 
                 {canFinalizar && c.status === "ACTIVO" && (
-                  <ActionForm mensajeExito="Contrato finalizado" action={finalizarContrato.bind(null, c.id)} className="flex items-center gap-2 pt-1 border-t border-border/40">
-                    <select
-                      name="status"
-                      defaultValue="FINALIZADO"
-                      className="field flex-1 py-1.5 text-xs"
-                      aria-label={`Estado para ${c.unit.propertyCode}`}
-                    >
-                      <option value="FINALIZADO">Finalizar Contrato</option>
-                      <option value="RESCINDIDO">Rescindir Contrato</option>
-                    </select>
-                    <button
-                      type="submit"
-                      className="h-9 px-4 rounded-xl bg-accent text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors cursor-pointer shrink-0"
-                    >
-                      Aplicar
-                    </button>
-                  </ActionForm>
+                  <div className="flex justify-end pt-1 border-t border-border/40">
+                    <FinalizarContratoDialog
+                      action={finalizarContrato.bind(null, c.id)}
+                      contrato={`N° ${c.id} · ${c.unit.propertyCode} — ${c.unit.address}`}
+                    />
+                  </div>
                 )}
 
                 <div>
@@ -306,23 +296,13 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
                   </td>
                   <td className="px-4 py-3 text-muted">
                     {canFinalizar && c.status === "ACTIVO" ? (
-                      <ActionForm mensajeExito="Contrato finalizado" action={finalizarContrato.bind(null, c.id)} className="flex items-center gap-1.5">
-                        <select
-                          name="status"
-                          defaultValue="FINALIZADO"
-                          className="field w-auto py-1 text-xs"
-                          aria-label={`Estado para ${c.unit.propertyCode}`}
-                        >
-                          <option value="FINALIZADO">Finalizar</option>
-                          <option value="RESCINDIDO">Rescindir</option>
-                        </select>
-                        <button
-                          type="submit"
-                          className="rounded-lg border border-border px-2 py-1 text-xs hover:bg-surface cursor-pointer"
-                        >
-                          Aplicar
-                        </button>
-                      </ActionForm>
+                      <span className="inline-flex items-center gap-2">
+                        {statusLabels[c.status]}
+                        <FinalizarContratoDialog
+                          action={finalizarContrato.bind(null, c.id)}
+                          contrato={`N° ${c.id} · ${c.unit.propertyCode} — ${c.unit.address}`}
+                        />
+                      </span>
                     ) : (
                       statusLabels[c.status]
                     )}

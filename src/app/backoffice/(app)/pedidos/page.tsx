@@ -28,8 +28,12 @@ export default async function PedidosPage({ searchParams }: PageProps) {
   const canTomar = profile.permissions.includes("pedidos.estado");
 
   // Métricas
-  const totalAbiertos = pedidos.filter((p) => p.estado === "ABIERTO" || p.estado === "EN_BUSQUEDA").length;
-  const libresParaTomar = pedidos.filter((p) => !p.tomadoPorId).length;
+  // Solo un pedido abierto o en búsqueda se puede tomar: uno conseguido o
+  // descartado ya no está disponible aunque no tenga agente (auditoría
+  // ERP-04; antes contaba y ofrecía "Tomar" también en esos).
+  const esTomable = (p: { estado: string }) => p.estado === "ABIERTO" || p.estado === "EN_BUSQUEDA";
+  const totalAbiertos = pedidos.filter(esTomable).length;
+  const libresParaTomar = pedidos.filter((p) => esTomable(p) && !p.tomadoPorId).length;
 
   return (
     <div className="space-y-6">
@@ -159,7 +163,7 @@ export default async function PedidosPage({ searchParams }: PageProps) {
                               Soltar
                             </button>
                           </ActionForm>
-                        ) : !isTaken ? (
+                        ) : !isTaken && esTomable(p) ? (
                           <ActionForm mensajeExito="Pedido tomado" action={tomarPedido.bind(null, p.id)}>
                             <button
                               type="submit"
@@ -235,7 +239,7 @@ export default async function PedidosPage({ searchParams }: PageProps) {
                               Soltar
                             </button>
                           </ActionForm>
-                        ) : !p.tomadoPorId ? (
+                        ) : !p.tomadoPorId && esTomable(p) ? (
                           <ActionForm mensajeExito="Pedido tomado" action={tomarPedido.bind(null, p.id)}>
                             <button
                               type="submit"

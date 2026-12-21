@@ -181,7 +181,8 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
                             action={marcarCuotaPagada.bind(null, installment.id)}
                             className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-xl border border-border/50 bg-background/30 p-3.5"
                           >
-                            <select name="method" defaultValue="TRANSFERENCIA" className="field py-2 text-xs" required>
+                            <select name="method" defaultValue="" className="field py-2 text-xs" required>
+                              <option value="" disabled>Medio…</option>
                               <option value="EFECTIVO">Efectivo</option>
                               <option value="TRANSFERENCIA">Transferencia</option>
                             </select>
@@ -239,7 +240,8 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
                       <td>
                         {installment.status !== "PAGADA" && (
                           <ActionForm mensajeExito="Cuota marcada como pagada" action={marcarCuotaPagada.bind(null, installment.id)} className="flex items-center gap-1.5">
-                            <select name="method" defaultValue="TRANSFERENCIA" className="field w-auto py-1 text-xs" required>
+                            <select name="method" defaultValue="" className="field w-auto py-1 text-xs" required>
+                              <option value="" disabled>Medio…</option>
                               <option value="EFECTIVO">Efectivo</option>
                               <option value="TRANSFERENCIA">Transferencia</option>
                             </select>
@@ -262,7 +264,8 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
         // Renovación todavía no tiene esquema de cuotas propio (ver
         // CommissionInstallmentSource) — el monto entero se confirma de una.
         <ActionForm mensajeExito="Cobro confirmado" action={confirmarCobroComisionAlquiler.bind(null, commission.id)} className="flex items-center gap-2 rounded-xl border border-border p-5">
-          <select name="method" defaultValue="TRANSFERENCIA" required className="field text-sm">
+          <select name="method" defaultValue="" required className="field text-sm">
+            <option value="" disabled>Medio…</option>
             <option value="EFECTIVO">Efectivo</option>
             <option value="TRANSFERENCIA">Transferencia</option>
           </select>
@@ -271,14 +274,8 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
           </button>
         </ActionForm>
       ) : (
-        <ActionForm mensajeExito="Cronograma guardado" action={registrarCronogramaAlquiler.bind(null, commission.id)} className="rounded-xl border border-border p-5">
+        <ActionForm mensajeExito="Cobro de la comisión registrado" action={registrarCronogramaAlquiler.bind(null, commission.id)} className="rounded-xl border border-border p-5">
           <AlquilerCronogramaFields totalAmount={Number(commission.amount)} currency={commission.currency} />
-          <button
-            type="submit"
-            className="mt-4 w-fit rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:bg-accent-strong"
-          >
-            Guardar cronograma
-          </button>
         </ActionForm>
       )}
 

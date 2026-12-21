@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/backoffice/ActionForm";
+import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton";
 import { requirePermission } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
@@ -113,8 +114,21 @@ export default async function UsuariosPage() {
                     <span className="font-medium text-foreground">{p.email}</span>
                   </div>
 
-                  {canManage && (
-                    <ActionForm mensajeExito="Usuario actualizado" action={toggleUserActive.bind(null, p.id, !p.isActive)} className="pt-1">
+                  {canManage && p.isActive && (
+                    <div className="pt-1">
+                      <ConfirmDeleteButton
+                        action={toggleUserActive.bind(null, p.id, false)}
+                        triggerLabel="Desactivar Usuario"
+                        triggerClassName="flex h-10 w-full items-center justify-center rounded-xl border border-border/60 bg-surface text-xs font-bold text-muted hover:text-foreground hover:bg-background cursor-pointer"
+                        title={`¿Desactivar a ${p.firstName ?? p.username}?`}
+                        description="No va a poder entrar al sistema y deja de aparecer en el equipo del sitio. Se puede volver a activar cuando quieras."
+                        confirmLabel="Sí, desactivar"
+                        mensajeExito="Usuario desactivado"
+                      />
+                    </div>
+                  )}
+                  {canManage && !p.isActive && (
+                    <ActionForm mensajeExito="Usuario actualizado" action={toggleUserActive.bind(null, p.id, true)} className="pt-1">
                       <button
                         type="submit"
                         className={`flex h-10 w-full items-center justify-center rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
@@ -169,8 +183,18 @@ export default async function UsuariosPage() {
                     </span>
                   </td>
                   <td className="px-4 py-3 text-right">
-                    {canManage && (
-                      <ActionForm mensajeExito="Usuario actualizado" action={toggleUserActive.bind(null, p.id, !p.isActive)}>
+                    {canManage && p.isActive && (
+                      <ConfirmDeleteButton
+                        action={toggleUserActive.bind(null, p.id, false)}
+                        triggerLabel="Desactivar"
+                        title={`¿Desactivar a ${p.firstName ?? p.username}?`}
+                        description="No va a poder entrar al sistema y deja de aparecer en el equipo del sitio. Se puede volver a activar cuando quieras."
+                        confirmLabel="Sí, desactivar"
+                        mensajeExito="Usuario desactivado"
+                      />
+                    )}
+                    {canManage && !p.isActive && (
+                      <ActionForm mensajeExito="Usuario actualizado" action={toggleUserActive.bind(null, p.id, true)}>
                         <button type="submit" className="rounded-lg border border-border px-3 py-1 text-xs font-medium hover:bg-surface cursor-pointer">
                           {p.isActive ? "Desactivar" : "Activar"}
                         </button>

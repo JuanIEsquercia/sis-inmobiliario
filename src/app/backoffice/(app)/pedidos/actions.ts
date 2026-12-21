@@ -52,8 +52,11 @@ export const tomarPedido = conAviso(async function tomarPedido(id: number) {
     prisma.$transaction(async (tx) => {
       const pedido = await tx.pedido.findUniqueOrThrow({
         where: { id },
-        select: { tomadoPorId: true, tomadoPor: { select: { firstName: true, lastName: true, username: true } } },
+        select: { estado: true, tomadoPorId: true, tomadoPor: { select: { firstName: true, lastName: true, username: true } } },
       });
+      if (pedido.estado !== "ABIERTO" && pedido.estado !== "EN_BUSQUEDA") {
+        throw new Error("Este pedido está cerrado (conseguido o descartado): volvé a abrirlo antes de tomarlo.");
+      }
       if (pedido.tomadoPorId && pedido.tomadoPorId !== profile.id) {
         const nombre =
           pedido.tomadoPor!.firstName && pedido.tomadoPor!.lastName

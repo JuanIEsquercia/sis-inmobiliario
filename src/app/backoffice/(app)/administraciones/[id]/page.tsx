@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
+import { FinalizarContratoDialog } from "@/components/backoffice/FinalizarContratoDialog";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { getContractById, getContractGroups, getIndexTypes, mesActualArgentina, paymentTotal } from "@/lib/alquileres";
@@ -868,29 +869,12 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
               <div className="rounded-xl border border-border bg-surface/30 p-5 shadow-xs">
                 <h2 className="text-xs font-bold uppercase tracking-wider text-muted mb-3">Finalizar o Anular</h2>
 
-                <ActionForm mensajeExito="Contrato finalizado" action={finalizarContrato.bind(null, contract.id)} className="flex flex-col gap-3">
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="terminationStatus" className="text-[10px] font-bold text-muted uppercase tracking-wider">
-                      Motivo de Cierre
-                    </label>
-                    <select id="terminationStatus" name="status" defaultValue="FINALIZADO" className="field w-full text-xs py-1.5">
-                      <option value="FINALIZADO">Finalizado (venció)</option>
-                      <option value="RESCINDIDO">Rescindido</option>
-                    </select>
-                  </div>
-                  <div className="flex flex-col gap-1">
-                    <label htmlFor="terminationReason" className="text-[10px] font-bold text-muted uppercase tracking-wider">
-                      Notas adicionales
-                    </label>
-                    <input id="terminationReason" name="terminationReason" className="field w-full text-xs" placeholder="Ej. Entrega llaves" />
-                  </div>
-                  <button
-                    type="submit"
-                    className="w-full rounded-lg border border-border bg-surface py-2 text-xs font-bold uppercase tracking-wider hover:bg-surface/10 hover:text-foreground cursor-pointer shadow-xs transition-colors"
-                  >
-                    Finalizar Contrato
-                  </button>
-                </ActionForm>
+                <FinalizarContratoDialog
+                  action={finalizarContrato.bind(null, contract.id)}
+                  contrato={`N° ${contract.id} · ${contract.unit.propertyCode} — ${contract.unit.address}`}
+                  triggerLabel="Finalizar o rescindir contrato"
+                  triggerClassName="w-full rounded-lg border border-border bg-surface py-2 text-xs font-bold uppercase tracking-wider hover:bg-surface/10 hover:text-foreground cursor-pointer shadow-xs transition-colors"
+                />
 
                 {canAnular ? (
                   <div className="mt-4 border-t border-border/40 pt-4">
