@@ -51,3 +51,14 @@ export const ESTADOS: Record<string, string> = {
   "sin-liquidacion": "Sin liquidación",
   "pre-sistema": "Cobrado fuera del sistema",
 };
+
+// A quién le entró la plata, dicho sin ambigüedad (el PDF lo lee el
+// propietario: "Usted" no dejaba claro quién había cobrado).
+export function quienCobro(f: { recibioPropietario: number; recibioInmobiliaria: number; sinRegistrar: number }): string {
+  const partes = [
+    f.recibioPropietario > 0 && "Propietario (directo)",
+    f.recibioInmobiliaria > 0 && "Inmobiliaria",
+    f.sinRegistrar > 0 && "Sin registrar",
+  ].filter(Boolean);
+  return partes.length > 0 ? partes.join(" y ") : "—";
+}

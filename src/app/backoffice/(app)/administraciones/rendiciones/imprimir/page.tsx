@@ -4,7 +4,7 @@ import { armarRendicion } from "@/lib/rendicion";
 import { getLiquidacionesParaRendir, getOpcionesRendicion } from "@/lib/rendicion-datos";
 import { AutoPrint } from "@/components/backoffice/AutoPrint";
 import { PrintButton } from "@/components/backoffice/PrintButton";
-import { ESTADOS, MESES, fmtMoney, leerFiltro, type ParamsRendicion } from "../filtro";
+import { ESTADOS, MESES, fmtMoney, leerFiltro, quienCobro, type ParamsRendicion } from "../filtro";
 
 // Rendición para el PROPIETARIO (solo para él: lleva la comisión). Mismo
 // estilo que el comprobante de liquidación. Vista previa: no queda
@@ -37,7 +37,7 @@ export default async function ImprimirRendicionPage({ searchParams }: PageProps)
       className="mx-auto max-w-4xl bg-white p-8 sm:p-12 text-neutral-900 shadow-sm print:shadow-none print:p-0 print:max-w-full"
       style={{ WebkitPrintColorAdjust: "exact", printColorAdjust: "exact" }}
     >
-      <style dangerouslySetInnerHTML={{ __html: `@page { size: A4 landscape; margin: 14mm; } @media print { body { background: white !important; color: black !important; } }` }} />
+      <style dangerouslySetInnerHTML={{ __html: `@page { size: A4 portrait; margin: 14mm; } @media print { body { background: white !important; color: black !important; } }` }} />
       <AutoPrint />
       <div className="print:hidden mb-6 flex justify-end">
         <PrintButton />
@@ -65,50 +65,74 @@ export default async function ImprimirRendicionPage({ searchParams }: PageProps)
       </p>
 
       {r.porTitular.map((g) => (
-        <div key={g.titular} className="mb-6 break-inside-avoid">
+        <div key={g.titular} className="mb-6">
           {r.porTitular.length > 1 && (
             <p className="mb-2 text-xs font-bold uppercase tracking-wider text-neutral-500">Titular: {g.titular}</p>
           )}
-          <table className="w-full text-xs border border-neutral-200">
-            <thead>
-              <tr className="bg-neutral-100 text-left uppercase tracking-wider text-neutral-600">
-                <th className="px-3 py-2">Unidad</th>
-                <th className="px-3 py-2">Inquilino</th>
-                <th className="px-3 py-2">Estado</th>
-                <th className="px-3 py-2 text-right">Liquidado</th>
-                <th className="px-3 py-2 text-right">Cobrado</th>
-                <th className="px-3 py-2">Cobró</th>
-                <th className="px-3 py-2 text-right">Comisión</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-neutral-200">
-              {g.filas.map((f) => (
-                <tr key={f.contractId}>
-                  <td className="px-3 py-2">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 print:grid-cols-2">
+            {g.filas.map((f) => (
+              <div key={f.contractId} className="break-inside-avoid rounded-xl border border-neutral-200 p-4 text-xs">
+                <div className="mb-2 flex items-start justify-between gap-3 border-b border-neutral-200 pb-2">
+                  <div>
                     <span className="font-bold text-[#c52125]">{f.unidad}</span> {f.direccion}
-                    {f.descuentos.length > 0 && (
-                      <span className="block text-[10px] text-neutral-500">
-                        Descuentos: {f.descuentos.map((d) => `${d.concepto} ${fmtMoney(d.monto)}`).join(", ")}
-                      </span>
-                    )}
-                  </td>
-                  <td className="px-3 py-2">{f.inquilino}</td>
-                  <td className="px-3 py-2">
-                    {ESTADOS[f.estado]}
-                    {f.saldoImpago > 0 && <span className="block text-[10px] text-neutral-500">Adeuda {fmtMoney(f.saldoImpago)}</span>}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{f.paymentId ? fmtMoney(f.total) : "—"}</td>
-                  <td className="px-3 py-2 text-right tabular-nums">{f.cobrado > 0 ? fmtMoney(f.cobrado) : "—"}</td>
-                  <td className="px-3 py-2">
-                    {[f.recibioPropietario > 0 && "Usted", (f.recibioInmobiliaria > 0 || f.sinRegistrar > 0) && "Inmobiliaria"]
-                      .filter(Boolean)
-                      .join(" / ") || "—"}
-                  </td>
-                  <td className="px-3 py-2 text-right tabular-nums">{f.comision > 0 ? `${fmtMoney(f.comision)} (${f.feePercent}%)` : "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+                    <span className="block text-neutral-500">Inquilino: {f.inquilino}</span>
+                  </div>
+                  <span className="shrink-0 font-semibold text-neutral-700">{ESTADOS[f.estado]}</span>
+                </div>
+                {f.paymentId && !f.saldadaPreSistema ? (
+                  <table className="w-full">
+                    <tbody>
+                      {f.items
+                        .filter((i) => i.monto !== null && i.monto !== 0)
+                        .map((i, n) => (
+                          <tr key={n} className={i.monto! < 0 ? "text-[#c52125]" : "text-neutral-700"}>
+                            <td className="py-0.5">
+                              {i.concepto}
+                              {i.monto! < 0 && " (descuento)"}
+                            </td>
+                            <td className="py-0.5 text-right tabular-nums">{fmtMoney(i.monto!)}</td>
+                          </tr>
+                        ))}
+                      <tr className="border-t border-neutral-200 font-semibold text-neutral-800">
+                        <td className="pt-1">Total liquidado</td>
+                        <td className="pt-1 text-right tabular-nums">{fmtMoney(f.total)}</td>
+                      </tr>
+                      <tr className="text-neutral-700">
+                        <td className="py-0.5">Cobrado por: {quienCobro(f)}</td>
+                        <td className="py-0.5 text-right tabular-nums">{f.cobrado > 0 ? fmtMoney(f.cobrado) : "—"}</td>
+                      </tr>
+                      {f.saldoImpago > 0 && (
+                        <tr className="text-neutral-700">
+                          <td className="py-0.5">Saldo impago del inquilino</td>
+                          <td className="py-0.5 text-right tabular-nums">{fmtMoney(f.saldoImpago)}</td>
+                        </tr>
+                      )}
+                      {f.comision > 0 && (
+                        <tr className="text-neutral-700">
+                          <td className="py-0.5">
+                            Comisión de administración ({f.feePercent}% sobre el alquiler)
+                            {f.recibioPropietario > 0 && (f.comisionCobrada ? " — abonada" : " — a abonar a la inmobiliaria")}
+                            {f.recibioPropietario === 0 && " — retenida"}
+                          </td>
+                          <td className="py-0.5 text-right tabular-nums">− {fmtMoney(f.comision)}</td>
+                        </tr>
+                      )}
+                      {f.estado === "cobrado" && (
+                        <tr className="border-t border-neutral-200 font-semibold text-neutral-800">
+                          <td className="pt-1">Neto para el propietario</td>
+                          <td className="pt-1 text-right tabular-nums">{fmtMoney(f.total - f.comision)}</td>
+                        </tr>
+                      )}
+                    </tbody>
+                  </table>
+                ) : (
+                  <p className="text-neutral-500">
+                    {f.saldadaPreSistema ? "Período cobrado antes de cargarse en el sistema." : "Sin liquidación cargada para este período."}
+                  </p>
+                )}
+              </div>
+            ))}
+          </div>
         </div>
       ))}
 

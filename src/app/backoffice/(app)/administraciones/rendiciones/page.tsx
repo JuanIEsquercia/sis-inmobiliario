@@ -179,9 +179,12 @@ function Fila({ f }: { f: FilaRendicion }) {
         </Link>{" "}
         {f.direccion}
         <span className="block text-[11px] text-muted">Inquilino: {f.inquilino}</span>
-        {f.descuentos.length > 0 && (
+        {f.items.length > 0 && (
           <span className="block text-[11px] text-muted">
-            Descuentos: {f.descuentos.map((d) => `${d.concepto} ${fmtMoney(d.monto)}`).join(", ")}
+            {f.items
+              .filter((i) => i.monto !== null && i.monto !== 0)
+              .map((i) => `${i.concepto} ${fmtMoney(i.monto!)}`)
+              .join(" · ")}
           </span>
         )}
       </td>
