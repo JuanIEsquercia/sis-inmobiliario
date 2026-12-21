@@ -16,6 +16,9 @@ interface CobrarDialogProps {
   currency: string;
   total: number;
   saldo: number;
+  // Meses anteriores que el inquilino todavía debe: lo que pague se
+  // imputa primero ahí (ver lib/imputacion.ts).
+  deudaAnterior?: { periodo: string; saldo: number }[];
 }
 
 // Reemplaza el input suelto en la tabla mensual por un diálogo con el
@@ -31,6 +34,7 @@ export function CobrarDialog({
   currency,
   total,
   saldo,
+  deudaAnterior = [],
 }: CobrarDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const montoDefault = saldo > 0 ? saldo.toFixed(2) : total.toFixed(2);
@@ -96,6 +100,8 @@ export function CobrarDialog({
               </div>
             )}
           </div>
+
+          {deudaAnterior.length > 0 && <AvisoImputacion deuda={deudaAnterior} currency={currency} />}
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             <div className="flex flex-col gap-1.5">
@@ -195,5 +201,30 @@ export function CobrarDialog({
         </ActionForm>
       </dialog>
     </>
+  );
+}
+
+// Aviso de que el cobro no va entero a este mes: primero cancela la deuda
+// más vieja. Se usa también en la ficha de la liquidación.
+export function AvisoImputacion({ deuda, currency }: { deuda: { periodo: string; saldo: number }[]; currency: string }) {
+  const total = deuda.reduce((s, d) => s + d.saldo, 0);
+  return (
+    <div className="rounded-xl border border-red-500/30 bg-red-500/5 p-3 text-xs leading-relaxed">
+      <p className="font-semibold text-red-700 dark:text-red-400">El inquilino debe meses anteriores</p>
+      <ul className="mt-1 text-foreground/80">
+        {deuda.map((d) => (
+          <li key={d.periodo} className="flex justify-between gap-3">
+            <span>{d.periodo}</span>
+            <span className="tabular-nums">
+              {currency} {fmtMoney(d.saldo)}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1 text-muted">
+        Lo que pague se imputa primero a esa deuda ({currency} {fmtMoney(total)}), de la más vieja a la más nueva, y
+        recién lo que sobre se aplica a este mes.
+      </p>
+    </div>
   );
 }

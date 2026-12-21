@@ -22,7 +22,9 @@ import {
   mesActualArgentina,
   parseMes,
   saldarLiquidacionesEnTx,
+  deudasAnterioresDe,
 } from "@/lib/alquileres";
+import { imputarCobro, motivoNoEnviar, nombrePeriodo } from "@/lib/imputacion";
 import { resolveClient, resolveClientOptional, resolveUnit } from "@/lib/backoffice-resolvers";
 import { uploadContractDocument, deleteContractDocuments } from "@/lib/supabase/storage";
 import { crearRentalCommissionEnTx } from "@/lib/comisiones";
@@ -773,6 +775,18 @@ export const marcarLiquidacionEnviada = conAviso(async function marcarLiquidacio
   const profile = await requirePermission("administraciones.pagos");
   await assertPaymentInScope(paymentId, profile);
 
+  // Como en la locación: no se le liquida un mes nuevo al inquilino
+  // mientras deba uno anterior (ver lib/imputacion.ts).
+  const aEnviar = await withRetry(() =>
+    prisma.payment.findUniqueOrThrow({
+      where: { id: paymentId },
+      select: { contractId: true, periodYear: true, periodMonth: true },
+    })
+  );
+  const deudas = await withRetry(() => deudasAnterioresDe(prisma, [aEnviar.contractId], aEnviar));
+  const motivo = motivoNoEnviar(deudas.get(aEnviar.contractId) ?? [], aEnviar);
+  if (motivo) throw new Error(motivo);
+
   await withRetry(() =>
     prisma.payment.updateMany({
       where: { id: paymentId, status: "PENDIENTE" },
@@ -833,39 +847,54 @@ export const registrarCobro = conAviso(async function registrarCobro(paymentId: 
     prisma.$transaction(async (tx) => {
       const payment = await tx.payment.findUniqueOrThrow({
         where: { id: paymentId },
-        include: { items: true, partialPayments: true },
+        select: { id: true, contractId: true, periodYear: true, periodMonth: true, status: true },
       });
       if (payment.status === "PAGADO") {
         throw new Error("Esta liquidación ya está pagada.");
       }
 
-      await tx.paymentPartialPayment.create({ data: { paymentId, amount, paidAt, method, receivedBy, notes } });
+      // Como en la locación, el pago se toma primero a cuenta de la
+      // deuda más vieja y recién lo que sobra paga este mes (ver
+      // lib/imputacion.ts). Sin deuda anterior, va todo a este mes.
+      const deudas = (await deudasAnterioresDe(tx, [payment.contractId], payment)).get(payment.contractId) ?? [];
+      const partes = imputarCobro(deudas, payment, Number(amount));
 
-      // El total de la liquidación (lo que paga el inquilino) es
-      // independiente de si la inmobiliaria ya tiene en mano su propia
-      // comisión de administración — eso se confirma aparte en Caja >
-      // Administración (confirmarCobroComision), porque muchas veces el
-      // inquilino transfiere directo al propietario y ese cobro llega
-      // en otro momento.
-      const total = paymentTotal(payment.items);
-      const cobradoAcumulado = payment.partialPayments.reduce(
-        (sum, p) => sum + Number(p.amount),
-        Number(amount)
-      );
+      for (const parte of partes) {
+        const imputadoDesdeOtroMes = parte.paymentId !== paymentId;
+        const nota = imputadoDesdeOtroMes
+          ? [`Imputado a deuda (cobro registrado en ${nombrePeriodo(payment)})`, notes].filter(Boolean).join(" · ")
+          : notes;
+        await tx.paymentPartialPayment.create({
+          data: { paymentId: parte.paymentId, amount: parte.monto, paidAt, method, receivedBy, notes: nota },
+        });
 
-      await tx.payment.update({
-        where: { id: paymentId },
-        data:
-          cobradoAcumulado >= total
-            ? { status: "PAGADO", paidAt, paidAmount: cobradoAcumulado }
-            : { status: "PARCIAL", paidAmount: cobradoAcumulado },
-      });
+        // El total de la liquidación (lo que paga el inquilino) es
+        // independiente de si la inmobiliaria ya tiene en mano su propia
+        // comisión de administración — eso se confirma aparte en Caja >
+        // Administración (confirmarCobroComision), porque muchas veces el
+        // inquilino transfiere directo al propietario y ese cobro llega
+        // en otro momento.
+        const liquidacion = await tx.payment.findUniqueOrThrow({
+          where: { id: parte.paymentId },
+          include: { items: true, partialPayments: true },
+        });
+        const total = paymentTotal(liquidacion.items);
+        const cobradoAcumulado = liquidacion.partialPayments.reduce((sum, p) => sum + Number(p.amount), 0);
+        await tx.payment.update({
+          where: { id: parte.paymentId },
+          data:
+            cobradoAcumulado >= total
+              ? { status: "PAGADO", paidAt, paidAmount: cobradoAcumulado }
+              : { status: "PARCIAL", paidAmount: cobradoAcumulado },
+        });
+      }
     })
   );
 
   const payment = await withRetry(() => prisma.payment.findUniqueOrThrow({ where: { id: paymentId } }));
   revalidatePath(`/backoffice/administraciones/${payment.contractId}/liquidaciones/${paymentId}`);
   revalidatePath(`/backoffice/administraciones/${payment.contractId}`);
+  revalidatePath("/backoffice/administraciones/liquidaciones");
   revalidatePath("/backoffice/caja");
 });
 
