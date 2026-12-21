@@ -9,7 +9,7 @@ import { buscarUnidadesYFichas } from "@/lib/buscar-unidades";
 import {
   requirePermission,
   requireAnyPermission,
-  assertContractInScope,
+  assertPlacementInScope,
   assertPaymentInScope,
   assertSaleInScope,
   assertRentalCommissionInScope,
@@ -512,7 +512,9 @@ export const subirInformeTasacion = conAviso(async function subirInformeTasacion
 // RentalCommission.contractId actúa como guarda contra doble alta.
 export const crearComisionAlquiler = conAviso(async function crearComisionAlquiler(contractId: number, formData: FormData) {
   const profile = await requirePermission("caja.comisiones.crear");
-  await assertContractInScope(contractId, profile);
+  // La comisión es de la colocación: la carga también el vendedor o el
+  // captador aunque no administre el contrato.
+  await assertPlacementInScope(contractId, profile);
 
   const amount = requiredDecimal(formData.get("amount"), "Comisión de alquiler");
   const currency = requiredStr(formData.get("currency"), "Moneda");

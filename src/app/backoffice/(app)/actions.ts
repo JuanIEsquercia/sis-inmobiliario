@@ -2,7 +2,7 @@
 
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
-import { requireProfile, getContractGroupScope, contractGroupWhere } from "@/lib/auth";
+import { requireProfile, getContractGroupScope, contractPlacementWhere } from "@/lib/auth";
 import { clientLabel } from "@/lib/alquileres";
 import { NAV_SECTIONS } from "@/lib/nav-links";
 
@@ -72,7 +72,7 @@ export async function buscarGlobal(query: string): Promise<GlobalSearchResult[]>
       withRetry(() =>
         prisma.contract.findMany({
           where: {
-            ...(contractGroupWhere(scope) ?? {}),
+            ...(contractPlacementWhere(scope) ?? {}),
             OR: [
               { unit: { propertyCode: { contains: q, mode: "insensitive" } } },
               { unit: { address: { contains: q, mode: "insensitive" } } },

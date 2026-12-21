@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { getContractById, getContractGroups, getIndexTypes, mesActualArgentina, paymentTotal } from "@/lib/alquileres";
 import { getAgents, getActiveCommissionScheme, agentLabel, toRepartoSchemeInfo } from "@/lib/caja";
 import { getSignedDocumentUrl } from "@/lib/supabase/storage";
-import { requirePermission, getContractGroupScope } from "@/lib/auth";
+import { requirePermission, getContractGroupScope, administraContrato } from "@/lib/auth";
 import {
   subirDocumento,
   finalizarContrato,
@@ -76,23 +76,41 @@ interface PageProps {
 }
 
 export default async function ContractDetailPage({ params, searchParams }: PageProps) {
-  const profile = await requirePermission("administraciones.ver");
-  const scope = await getContractGroupScope(profile);
+  const usuario = await requirePermission("administraciones.ver");
+  const scope = await getContractGroupScope(usuario);
   const { id } = await params;
   const { desde } = await searchParams;
   const numericId = Number(id);
   if (!Number.isFinite(numericId)) notFound();
 
   // Ninguna de estas tres depende del resultado de las otras dos
-  // (canManageGroups solo necesita `profile`, ya disponible) — pedirlas
+  // (canManageGroups solo necesita `usuario`, ya disponible) — pedirlas
   // en paralelo en vez de en cadena ahorra dos viajes de ida y vuelta a
   // la base por carga de página.
-  const canManageGroups = profile.permissions.includes("administraciones.grupos.gestionar");
+  const canManageGroups = usuario.permissions.includes("administraciones.grupos.gestionar");
   const [contract, groups] = await Promise.all([
     getContractById(numericId, scope),
     canManageGroups ? getContractGroups() : Promise.resolve([]),
   ]);
   if (!contract) notFound();
+
+  // Quien no administra este contrato (no es de su cartera) llega acá
+  // solo por haber cargado la colocación o ser su vendedor o captador:
+  // ve la ficha en lectura, sin liquidaciones ni actualizaciones. Se le
+  // recortan los permisos para esta página, así ningún botón de edición
+  // aparece; el servidor igual lo rechaza (assertContractInScope).
+  const administra = administraContrato(scope, contract);
+  const profile = administra
+    ? usuario
+    : {
+        ...usuario,
+        // La comisión de colocación es de la colocación: si tiene permiso
+        // para cargarla, el formulario sigue disponible (ver
+        // assertPlacementInScope en crearComisionAlquiler).
+        permissions: usuario.permissions.filter(
+          (p) => p === "administraciones.ver" || p === "caja.ver" || p === "caja.comisiones.crear"
+        ),
+      };
 
   // Colocar un inquilino nuevo y renovarle el contrato a uno que ya
   // estaba son unidades de negocio distintas para la comisión — ver
@@ -111,7 +129,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
   // como RENOVACION (otro esquema de reparto, otra fuente en Caja),
   // mezclando dos unidades de negocio distintas. Lo mismo se valida del
   // lado del servidor, en createContract.
-  const canRenovar = contract.isAdministered && contract.status !== "ANULADO";
+  const canRenovar = administra && contract.isAdministered && contract.status !== "ANULADO";
 
   // Una colocación firmada queda cerrada — partes y agentes ya no se
   // editan más (ver assertColocacionEditable del lado del servidor).
@@ -204,6 +222,13 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
         ]}
         volver={volver}
       />
+      {!administra && (
+        <p className="mb-4 rounded-lg border border-border bg-surface p-3 text-xs text-muted">
+          Ves este contrato porque participaste de la colocación. La administración (liquidaciones, cobros y
+          actualizaciones) la lleva el encargado de {contract.group ? `«${contract.group.name}»` : "su grupo"}.
+        </p>
+      )}
+
       {/* Cabecera Principal */}
       <div className="mb-6 flex flex-col sm:flex-row sm:items-start justify-between gap-4 border-b border-border/50 pb-5">
         <div>
@@ -425,7 +450,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
           {/* Cronograma de Liquidaciones — no aplica si no administramos:
               ya lo dice la línea "Administración" de arriba, repetir una
               tarjeta entera solo para decir "no aplica" es ruido. */}
-          {contract.isAdministered && (
+          {contract.isAdministered && administra && (
             <div className="rounded-xl border border-border bg-surface/30 p-5 shadow-xs">
               <h2 className="text-sm font-bold uppercase tracking-wider text-muted mb-4">Cronograma de Liquidaciones</h2>
               {canSaldar && (
@@ -742,6 +767,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
               </ul>
             )}
             
+            {profile.permissions.includes("administraciones.crear") && (
             <ActionForm mensajeExito="Documento subido" action={subirDocumento.bind(null, contract.id)} className="flex flex-col gap-3 border-t border-border/40 pt-3">
               <div className="flex flex-col gap-1">
                 <label htmlFor="docType" className="text-[10px] font-bold text-muted uppercase tracking-wider">
@@ -768,6 +794,7 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
                 Subir Documento
               </button>
             </ActionForm>
+            )}
           </div>
 
           {/* Grupo de Contrato — no aplica a una colocación sin

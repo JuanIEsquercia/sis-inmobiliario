@@ -110,21 +110,25 @@ export async function requireAnyPermission(keys: string[]): Promise<Profile> {
 }
 
 // "all" = sin restricción (administraciones.ver_todos, o ADMIN que ya
-// lo trae incluido). Si no, un agente ve un contrato administrado cuando:
-//   - está en una de SUS carteras (groupIds — puede ser [] si no tiene
-//     ningún grupo asignado), o
-//   - lo cargó él, o figura como agente vendedor o captador.
+// lo trae incluido). Si no, hay dos niveles (decisión del 2026-12-21,
+// ver docs/plan-rendiciones.md):
 //
-// La segunda parte se agregó porque el alta nunca asigna grupo (solo
-// una renovación lo hereda): quien cargaba un contrato lo guardaba bien
-// y al instante dejaba de verlo — la ficha a la que lo lleva el alta le
-// daba "no existe" / error de permisos, y no aparecía en su listado.
-// Mismo criterio de "tuyo" que Caja (cajaOwnerId: creador, vendedor o
-// captador). Solo AGREGA visibilidad, nunca saca: un contrato de tu
-// cartera lo seguís viendo aunque no lo hayas cargado.
+//   - ADMINISTRAR un contrato (liquidaciones, cobros, giros,
+//     actualizaciones, rendiciones, editarlo): solo si está en una de
+//     SUS carteras (groupIds — puede ser [] si no tiene ningún grupo).
+//     Es lo que usan contractGroupWhere y assertContractInScope.
+//   - VER LA COLOCACIÓN (la ficha del contrato en lectura, sin la parte
+//     de administración): además, quien lo cargó, el vendedor y el
+//     captador. Es contractPlacementWhere, que solo usan el listado de
+//     contratos, la ficha y el buscador.
 //
-// Un contrato sin grupo (groupId null) y sin vínculo con vos sigue sin
-// verse salvo con "all" — nunca queda suelto y visible para cualquiera.
+// Antes los dos niveles eran uno solo: el vendedor o el captador de la
+// colocación también veía y operaba las liquidaciones. Eso se había
+// agregado porque el alta no asignaba grupo y quien cargaba el contrato
+// lo perdía de vista; ahora el alta de un administrado exige el grupo.
+//
+// Un contrato sin grupo (groupId null) solo lo administra quien tiene
+// "all" — nunca queda suelto y visible para cualquiera.
 export type ContractGroupScope = "all" | { groupIds: number[]; profileId: string };
 
 // Memoizada por request igual que getCurrentProfile, y por el mismo
@@ -156,6 +160,15 @@ export const getContractGroupScope = cache(async (profile: Profile): Promise<Con
 // Ninguna consulta de Contract usa AND propio, así que no hay choque.
 export function contractGroupWhere(scope: ContractGroupScope): Prisma.ContractWhereInput | null {
   if (scope === "all") return null;
+  return { AND: [{ groupId: { in: scope.groupIds } }] };
+}
+
+// Nivel "ver la colocación" (ver ContractGroupScope): las carteras del
+// usuario más los contratos que cargó o en los que fue vendedor o
+// captador. Solo para listar y abrir la ficha en lectura — nunca para
+// operar ni para listar liquidaciones.
+export function contractPlacementWhere(scope: ContractGroupScope): Prisma.ContractWhereInput | null {
+  if (scope === "all") return null;
   const { groupIds, profileId } = scope;
   return {
     AND: [
@@ -171,13 +184,23 @@ export function contractGroupWhere(scope: ContractGroupScope): Prisma.ContractWh
   };
 }
 
+// Si el usuario ADMINISTRA este contrato (ver ContractGroupScope). Una
+// colocación sin administración (isAdministered false) no pertenece a
+// ninguna cartera: la opera cualquiera con el permiso.
+export function administraContrato(
+  scope: ContractGroupScope,
+  contract: { isAdministered: boolean; groupId: number | null }
+): boolean {
+  if (scope === "all" || !contract.isAdministered) return true;
+  return contract.groupId !== null && scope.groupIds.includes(contract.groupId);
+}
+
 // Chequeo de cartera para OPERAR sobre un contrato (cobrar, liquidar,
-// actualizar, anular...), no solo para listarlo — mismo criterio que
-// getContractById: "all" pasa siempre; una colocación (isAdministered
-// false) no pertenece a ninguna cartera y pasa siempre; un administrado
-// pasa si su groupId está entre los grupos del usuario o si el usuario
-// lo cargó / es su vendedor o captador (mismo criterio que
-// contractGroupWhere — ver ContractGroupScope). Tira
+// actualizar, anular, editar...), no solo para listarlo: "all" pasa
+// siempre; una colocación (isAdministered false) pasa siempre; un
+// administrado pasa solo si su groupId está entre los grupos del
+// usuario (ver administraContrato). El vendedor o el captador que no es
+// de la cartera ve la ficha en lectura, pero no opera. Tira
 // en vez de devolver false para usarse como una línea más al principio
 // de cada acción, justo después de requirePermission — sin esto, el
 // scope se saltaba armando la URL o el form con el id de otro contrato.
@@ -186,17 +209,31 @@ export async function assertContractInScope(contractId: number, profile: Profile
   if (scope === "all") return;
 
   const contract = await withRetry(() =>
+    prisma.contract.findUnique({ where: { id: contractId }, select: { isAdministered: true, groupId: true } })
+  );
+  if (!contract) throw new Error("El contrato no existe.");
+  if (!administraContrato(scope, contract)) {
+    throw new Error("No podés operar este contrato: lo administra el encargado de su grupo.");
+  }
+}
+
+// Nivel "ver la colocación" para OPERAR sobre la colocación misma (hoy:
+// cargar la comisión de colocación desde Caja): además de la cartera,
+// quien cargó el contrato, el vendedor y el captador. Nunca para la
+// administración (liquidaciones, cobros, actualizaciones).
+export async function assertPlacementInScope(contractId: number, profile: Profile): Promise<void> {
+  const scope = await getContractGroupScope(profile);
+  if (scope === "all") return;
+  const contract = await withRetry(() =>
     prisma.contract.findUnique({
       where: { id: contractId },
       select: { isAdministered: true, groupId: true, createdById: true, vendedorAgentId: true, captadorAgentId: true },
     })
   );
   if (!contract) throw new Error("El contrato no existe.");
-  if (!contract.isAdministered) return;
-  const esDeSuCartera = contract.groupId !== null && scope.groupIds.includes(contract.groupId);
-  const intervino = [contract.createdById, contract.vendedorAgentId, contract.captadorAgentId].includes(scope.profileId);
-  if (!esDeSuCartera && !intervino) {
-    throw new Error("No tenés acceso a este contrato — no pertenece a tu cartera.");
+  if (administraContrato(scope, contract)) return;
+  if (![contract.createdById, contract.vendedorAgentId, contract.captadorAgentId].includes(scope.profileId)) {
+    throw new Error("No tenés acceso a este contrato.");
   }
 }
 

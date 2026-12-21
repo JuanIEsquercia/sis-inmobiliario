@@ -1,7 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { withRetry } from "@/lib/db-retry";
 import type { Prisma } from "@/generated/prisma/client";
-import { contractGroupWhere, type ContractGroupScope } from "@/lib/auth";
+import { contractGroupWhere, contractPlacementWhere, type ContractGroupScope } from "@/lib/auth";
 import { addMonths } from "@/lib/meses";
 import { condicionesDeCodigo } from "@/lib/property-codes";
 import { deudasAnteriores, type DeudaAnterior } from "@/lib/imputacion";
@@ -83,9 +83,12 @@ export function contractSearchWhere(query?: string): Prisma.ContractWhereInput |
 
 // Cartera (permisos) + búsqueda en un único AND: los dos filtros usan la
 // clave AND, y combinarlos con spread haría que uno pise al otro (se
-// perdería el filtro de permisos).
-function filtroCarteraYBusqueda(scope: ContractGroupScope, query?: string): Prisma.ContractWhereInput {
-  const partes = [contractGroupWhere(scope), contractSearchWhere(query)].filter(
+// perdería el filtro de permisos). `colocacion`: nivel "ver la
+// colocación" (ver ContractGroupScope), solo para el listado de
+// contratos; el resto de los listados son de administración.
+function filtroCarteraYBusqueda(scope: ContractGroupScope, query?: string, colocacion = false): Prisma.ContractWhereInput {
+  const cartera = colocacion ? contractPlacementWhere(scope) : contractGroupWhere(scope);
+  const partes = [cartera, contractSearchWhere(query)].filter(
     (w): w is Prisma.ContractWhereInput => w !== null
   );
   return partes.length > 0 ? { AND: partes } : {};
@@ -99,7 +102,7 @@ function filtroCarteraYBusqueda(scope: ContractGroupScope, query?: string): Pris
 export async function getContracts(scope: ContractGroupScope, query?: string) {
   return withRetry(() =>
     prisma.contract.findMany({
-      where: { isAdministered: true, ...filtroCarteraYBusqueda(scope, query) },
+      where: { isAdministered: true, ...filtroCarteraYBusqueda(scope, query, true) },
       include: { unit: true, owner: true, tenant: true, group: true },
       orderBy: { createdAt: "desc" },
     })
@@ -288,8 +291,11 @@ export function buildPaymentSchedule(startDate: Date, durationMonths: number, du
 // findFirst (no findUnique) porque necesita combinar el id con el
 // filtro por scope — un contrato fuera de tu(s) grupo(s) da `null`,
 // igual que si no existiera, para no filtrar si existe o no.
+// Nivel "ver la colocación": quien no administra el contrato (ver
+// administraContrato) igual lo abre si lo cargó o fue vendedor o
+// captador, y la página lo muestra en lectura y sin la administración.
 export async function getContractById(id: number, scope: ContractGroupScope) {
-  const groupWhere = contractGroupWhere(scope);
+  const groupWhere = contractPlacementWhere(scope);
   return withRetry(() =>
     prisma.contract.findFirst({
       // Una colocación sin administración (ver getContracts) no pertenece
@@ -850,10 +856,12 @@ export async function getContractGroups() {
 // Las carteras en las que un usuario puede cargar un contrato nuevo:
 // todas si no tiene restricción ("all"), si no solo las suyas. Es lo que
 // ofrece el campo "Cartera" del alta (ver createContract).
-export async function getCarterasParaAlta(scope: ContractGroupScope) {
+// Todas las carteras: quien carga un contrato administrado elige la del
+// encargado que lo va a administrar, aunque él no sea de esa cartera
+// (ver resolverCarteraDelAlta).
+export async function getCarterasParaAlta() {
   return withRetry(() =>
     prisma.contractGroup.findMany({
-      where: scope === "all" ? undefined : { id: { in: scope.groupIds } },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     })

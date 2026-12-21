@@ -15,6 +15,7 @@ import * as N from "../../src/lib/navegacion";
 import * as D from "../../src/lib/descripcion";
 import * as PL from "../../src/lib/plantilla-descripcion";
 import { revisarCoherencia } from "../../src/lib/coherencia-descripcion";
+import { armarRendicion, filaDeRendicion, type LiquidacionParaRendir } from "../../src/lib/rendicion";
 import { planFotosDesdeAdinco } from "../../src/lib/fotos-adinco";
 import * as IM from "../../src/lib/imputacion";
 
@@ -666,18 +667,68 @@ t("coherencia: cochera, aire, pileta, piso", () => {
   assert.equal(rc("Piso 2 por escalera", { addressFloor: "1", buildingMainElevators: 0 })[0].mensaje, "La descripción dice piso 2 y la ficha dice piso 1.");
 });
 
+// Rendición de cuentas al propietario.
+const liq = (d: Partial<LiquidacionParaRendir> = {}): LiquidacionParaRendir => ({
+  contractId: 1, paymentId: 10, unidad: "A1", direccion: "Córdoba 1050", inquilino: "Inq", titular: "Tit",
+  feePercent: 5, currency: "ARS", status: "PAGADO", saldadaPreSistema: false,
+  items: [{ concepto: "Alquiler", monto: 600000, esAlquiler: true }, { concepto: "Expensas", monto: 50000, esAlquiler: false }],
+  cobros: [{ monto: 650000, recibio: "PROPIETARIO" }], comisionCobrada: false, giradoAlPropietario: false, ...d,
+});
+t("rendición: cobró el propietario, nos debe la comisión (solo sobre el alquiler)", () => {
+  const f = filaDeRendicion(liq());
+  assert.equal(f.comision, 30000);
+  assert.equal(f.comisionACobrar, 30000);
+  assert.equal(f.aGirar, 0);
+  assert.equal(filaDeRendicion(liq({ comisionCobrada: true })).comisionACobrar, 0);
+});
+t("rendición: cobró la inmobiliaria, se gira el neto", () => {
+  const f = filaDeRendicion(liq({ cobros: [{ monto: 650000, recibio: "INMOBILIARIA" }], comisionCobrada: true }));
+  assert.equal(f.aGirar, 620000);
+  assert.equal(f.comisionACobrar, 0);
+  assert.equal(filaDeRendicion(liq({ cobros: [{ monto: 650000, recibio: "INMOBILIARIA" }], giradoAlPropietario: true })).aGirar, 0);
+});
+t("rendición: parcial e impago no generan comisión", () => {
+  const p = filaDeRendicion(liq({ status: "PARCIAL", cobros: [{ monto: 300000, recibio: "PROPIETARIO" }] }));
+  assert.equal(p.estado, "parcial");
+  assert.equal(p.comision, 0);
+  assert.equal(p.saldoImpago, 350000);
+  const i = filaDeRendicion(liq({ status: "ATRASADO", cobros: [] }));
+  assert.equal(i.estado, "impago");
+  assert.equal(i.saldoImpago, 650000);
+});
+t("rendición: descuentos y casos sin plata por el sistema", () => {
+  const d = filaDeRendicion(liq({ items: [{ concepto: "Alquiler", monto: 600000, esAlquiler: true }, { concepto: "Arreglo", monto: -40000, esAlquiler: false }], cobros: [{ monto: 560000, recibio: "PROPIETARIO" }] }));
+  assert.deepEqual(d.descuentos, [{ concepto: "Arreglo", monto: -40000 }]);
+  assert.equal(d.comision, 30000);
+  assert.equal(filaDeRendicion(liq({ saldadaPreSistema: true })).estado, "pre-sistema");
+  assert.equal(filaDeRendicion(liq({ paymentId: null, status: null, items: [], cobros: [] })).estado, "sin-liquidacion");
+});
+t("rendición: totales y resultado por titular", () => {
+  const r = armarRendicion([
+    liq({ contractId: 1, titular: "B" }),
+    liq({ contractId: 2, titular: "A", cobros: [{ monto: 650000, recibio: "INMOBILIARIA" }], comisionCobrada: true }),
+    liq({ contractId: 3, titular: "A", status: "ATRASADO", cobros: [] }),
+  ]);
+  assert.deepEqual(r.porTitular.map((g) => g.titular), ["A", "B"]);
+  assert.equal(r.totales.aGirar, 620000);
+  assert.equal(r.totales.comisionACobrar, 30000);
+  assert.equal(r.totales.resultado, 590000);
+  assert.equal(r.totales.impago, 650000);
+  assert.equal(r.totales.cobrado, 1300000);
+});
+
 // --- Imputación de pagos: primero la deuda más vieja ---
-const liq = (id: number, mes: number, status: IM.LiquidacionDeContrato["status"], total: number, cobrado = 0, pre = false): IM.LiquidacionDeContrato =>
+const liqI = (id: number, mes: number, status: IM.LiquidacionDeContrato["status"], total: number, cobrado = 0, pre = false): IM.LiquidacionDeContrato =>
   ({ id, periodYear: 2026, periodMonth: mes, status, saldadaPreSistema: pre, total, cobrado });
 const dic = { id: 12, periodYear: 2026, periodMonth: 12 };
 t("imputación: sin deuda anterior va todo al mes", () => {
-  const deudas = IM.deudasAnteriores([liq(10, 10, "PAGADO", 100, 100), liq(11, 11, "PAGADO", 100, 100)], dic);
+  const deudas = IM.deudasAnteriores([liqI(10, 10, "PAGADO", 100, 100), liqI(11, 11, "PAGADO", 100, 100)], dic);
   assert.deepEqual(deudas, []);
   assert.deepEqual(IM.imputarCobro(deudas, dic, 100), [{ paymentId: 12, monto: 100 }]);
   assert.equal(IM.motivoNoEnviar(deudas, dic), null);
 });
 t("imputación: el pago cubre primero el saldo de noviembre", () => {
-  const deudas = IM.deudasAnteriores([liq(11, 11, "PARCIAL", 100, 60)], dic);
+  const deudas = IM.deudasAnteriores([liqI(11, 11, "PARCIAL", 100, 60)], dic);
   assert.equal(deudas[0].saldo, 40);
   assert.deepEqual(IM.imputarCobro(deudas, dic, 100), [{ paymentId: 11, monto: 40 }, { paymentId: 12, monto: 60 }]);
   // Si no alcanza, todo queda en la deuda y diciembre no recibe nada.
@@ -685,15 +736,15 @@ t("imputación: el pago cubre primero el saldo de noviembre", () => {
   assert.match(IM.motivoNoEnviar(deudas, dic)!, /No se puede liquidar Diciembre 2026.*Noviembre 2026 \(debe 40\)/);
 });
 t("imputación: varias deudas, de la más vieja a la más nueva", () => {
-  const deudas = IM.deudasAnteriores([liq(11, 11, "ENVIADA", 100), liq(10, 10, "PARCIAL", 100, 50)], dic);
+  const deudas = IM.deudasAnteriores([liqI(11, 11, "ENVIADA", 100), liqI(10, 10, "PARCIAL", 100, 50)], dic);
   assert.deepEqual(deudas.map((d) => d.id), [10, 11]);
   assert.deepEqual(IM.imputarCobro(deudas, dic, 120), [{ paymentId: 10, monto: 50 }, { paymentId: 11, monto: 70 }]);
 });
 t("imputación: mes sin enviar bloquea; saldada antes del sistema y meses posteriores no cuentan", () => {
-  const sinEnviar = IM.deudasAnteriores([liq(11, 11, "PENDIENTE", 100)], dic);
+  const sinEnviar = IM.deudasAnteriores([liqI(11, 11, "PENDIENTE", 100)], dic);
   assert.throws(() => IM.imputarCobro(sinEnviar, dic, 100), /Noviembre 2026, que todavía no se le envió/);
   assert.match(IM.motivoNoEnviar(sinEnviar, dic)!, /sin enviar al inquilino/);
-  assert.deepEqual(IM.deudasAnteriores([liq(10, 10, "PENDIENTE", 100, 0, true), liq(13, 12, "ENVIADA", 100)], { ...dic, periodMonth: 11 }), []);
+  assert.deepEqual(IM.deudasAnteriores([liqI(10, 10, "PENDIENTE", 100, 0, true), liqI(13, 12, "ENVIADA", 100)], { ...dic, periodMonth: 11 }), []);
 });
 
 console.log(`\n${n} pruebas OK`);
