@@ -3,7 +3,11 @@
 // para cambiar si algún día cambia el dominio o la dirección, en vez de
 // tener el mismo dato pegado en 5 archivos de metadata distintos.
 
-export const SITE_URL = "https://inmogp.com";
+// Con www: es la dirección que sirve Vercel (inmogp.com redirige acá con
+// 308). El canonical, el sitemap y robots tienen que apuntar a la misma
+// dirección que responde 200; si apuntan a una que redirige, Google recibe
+// señales contradictorias y puede no indexar ninguna de las dos.
+export const SITE_URL = "https://www.inmogp.com";
 export const SITE_NAME = "Garcia Propiedades";
 export const SITE_TAGLINE = "Inmobiliaria en Corrientes";
 export const SITE_LOCALE = "es_AR";
