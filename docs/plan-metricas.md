@@ -2,9 +2,13 @@
 
 _Plan armado el 2026-11-30 en una sesión de Claude Code en la nube. Versión web: https://claude.ai/artifact/VcpqJRyKtGgHhFHtGRiKb4_
 
-## Estado (2026-11-30)
+## Estado
 
-**Código hecho y probado en el entorno local** (rama `metricas-sitio`). La migración `prisma/migrations/20261130120000_site_events` está aplicada en la base local y **pendiente en producción**.
+**En producción.** La migración `20261130120000_site_events` está aplicada y el tablero (Backoffice → Métricas) funciona: al 2026-12-21 la tabla `SiteEvent` tiene unos 4.500 eventos.
+
+### Al 2026-11-30
+
+**Código hecho y probado en el entorno local** (rama `metricas-sitio`). La migración `prisma/migrations/20261130120000_site_events` estaba aplicada en la base local y pendiente en producción.
 
 Cambios respecto del plan original:
 

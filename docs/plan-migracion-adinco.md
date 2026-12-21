@@ -1,6 +1,6 @@
 # Migrar las propiedades de Adinco a nuestra base y dejar Adinco
 
-_Plan armado el 2026-11-25 en una sesión de Claude Code en la nube. Estado: propuesta, nada implementado todavía._
+_Plan armado el 2026-11-25 en una sesión de Claude Code en la nube. Estado al 2026-12-21: corte hecho el 2026-12-16 (todas las fichas son propias, fotos en nuestro Storage, sync de Adinco solo con el botón). Falta dar de baja Adinco cuando nadie cargue más ahí: ver "Estado al 2026-12-16" al final._
 
 ## Contexto
 

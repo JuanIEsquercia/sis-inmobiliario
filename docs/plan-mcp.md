@@ -1,5 +1,7 @@
 # Plan: consultar y cargar liquidaciones desde el chat (servidor MCP)
 
+_Estado al 2026-12-21: propuesta, sin implementar._
+
 ## Objetivo
 
 Que cada empleado pueda trabajar desde su chat de IA, por ejemplo: "¿qué liquidaciones de diciembre faltan enviar?", "¿cuánto paga el inquilino del 182?", "cargale a la liquidación de diciembre del 318 expensas $85.000 y agua $12.400".
