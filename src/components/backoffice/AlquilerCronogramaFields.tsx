@@ -15,6 +15,9 @@ const ALQUILER_PARTIES = [
 // y el modelo CommissionInstallment), pero acá el total no se vuelve a
 // pedir: ya quedó fijo al cargar la comisión (RentalCommission.amount),
 // así que solo se muestra de referencia.
+// Incluye el botón de envío porque su texto depende de la modalidad: de
+// contado el botón REGISTRA EL COBRO en Caja en ese momento, y antes
+// decía "Guardar cronograma" igual (auditoría ERP-02).
 export function AlquilerCronogramaFields({ totalAmount, currency }: { totalAmount: number; currency: string }) {
   const [enCuotas, setEnCuotas] = useState(false);
   const [cuotas, setCuotas] = useState<CuotaRowValue[]>([emptyCuotaRow()]);
@@ -43,12 +46,19 @@ export function AlquilerCronogramaFields({ totalAmount, currency }: { totalAmoun
       {!enCuotas && (
         <div className="flex flex-col gap-1.5">
           <label htmlFor="method" className="text-xs text-muted">
-            Medio de cobro (de contado — se da por cobrada ahora)*
+            ¿Cómo se cobró? *
           </label>
-          <select id="method" name="method" defaultValue="TRANSFERENCIA" required className="field">
+          <select id="method" name="method" defaultValue="" required className="field">
+            <option value="" disabled>
+              Elegí el medio de cobro
+            </option>
             <option value="EFECTIVO">Efectivo</option>
             <option value="TRANSFERENCIA">Transferencia</option>
           </select>
+          <p className="text-xs text-muted">
+            De contado: la comisión entera se da por <strong>cobrada hoy</strong> y entra a Caja. Si todavía no se cobró,
+            marcá &quot;Se cobra en cuotas&quot; y cargá la fecha en que se va a cobrar.
+          </p>
         </div>
       )}
 
@@ -79,6 +89,13 @@ export function AlquilerCronogramaFields({ totalAmount, currency }: { totalAmoun
           </p>
         </div>
       )}
+
+      <button
+        type="submit"
+        className="mt-1 w-fit rounded-lg bg-accent px-4 py-2 text-sm font-medium text-accent-foreground hover:bg-accent-strong"
+      >
+        {enCuotas ? "Guardar cronograma de cuotas" : `Confirmar cobro de ${currency} ${fmt(totalAmount)}`}
+      </button>
     </div>
   );
 }

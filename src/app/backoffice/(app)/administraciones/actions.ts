@@ -1091,10 +1091,18 @@ export const finalizarContrato = conAviso(async function finalizarContrato(contr
     throw new Error("Estado inválido");
   }
   const terminationReason = optionalStr(formData.get("terminationReason"));
-  const terminatedAt = new Date();
+  // Fecha efectiva elegida en el diálogo (entrega de llaves); antes era
+  // siempre "ahora". No puede ser futura ni anterior al inicio.
+  const terminatedAt = optionalStr(formData.get("terminatedAt"))
+    ? requiredDate(formData.get("terminatedAt"), "Fecha efectiva")
+    : new Date();
+  if (terminatedAt.getTime() > Date.now()) throw new Error("La fecha efectiva no puede ser futura.");
 
   await withRetry(() =>
     prisma.$transaction(async (tx) => {
+      const actual = await tx.contract.findUniqueOrThrow({ where: { id: contractId }, select: { status: true, startDate: true } });
+      if (actual.status !== "ACTIVO") throw new Error("Este contrato ya no está activo.");
+      if (terminatedAt < actual.startDate) throw new Error("La fecha efectiva es anterior al inicio del contrato.");
       await tx.contract.update({
         where: { id: contractId },
         data: { status, terminatedAt, terminationReason },
@@ -1111,6 +1119,9 @@ export const finalizarContrato = conAviso(async function finalizarContrato(contr
       });
     })
   );
+  // Quién lo cerró y cuándo, en los logs (el contrato todavía no tiene
+  // columna para el responsable: ver docs/pendientes-bd.md).
+  console.log(`[finalizarContrato] contrato ${contractId} → ${status} al ${terminatedAt.toISOString().slice(0, 10)} por ${profile.id}`);
 
   revalidatePath(`/backoffice/administraciones/${contractId}`);
   revalidatePath("/backoffice/administraciones");

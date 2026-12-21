@@ -29,3 +29,14 @@ Formato de cada entrada:
 - Riesgo y verificación: bajo (migración aditiva). Verificar que la pantalla de Actualizaciones muestre "ICL cargado hasta …" e "IPC último publicado: …", y que el contrato 83 quede con jun-ago $600.000, sep-nov $644.545, dic en adelante $683.499 y próximo ajuste 01/03/2027.
 - Código que depende de esto: `src/lib/indices.ts`, `src/lib/indices-fuentes.ts`, `src/lib/actualizaciones.ts`, `src/app/api/indices/route.ts`, `administraciones/actions.ts`, pantallas de Actualizaciones, ficha y comprobante.
 - Estado: aplicado (2026-12-01) — migración aplicada, PR #7 desplegado, índices cargados (ICL hasta 16/12/2026, IPC hasta oct-2026) y contrato 83 corregido desde la pantalla (verificado en producción: jun-ago $600.000, sep-nov $644.545, dic en adelante $683.499, próximo ajuste 01/03/2027). Respaldo previo: `respaldos/base/aws-0-us-west-2-2026-12-01_2042.dump` (también en la base local `respaldo_prod_20261201`).
+
+---
+
+## 2026-12-21 — Responsable del cierre de un contrato (opcional)
+- Rama de origen: auditoria-controles
+- Por qué: la auditoría del 21/12 (ERP-03) pide que el cierre de un contrato deje registro de quién lo hizo. Hoy se guarda la fecha efectiva (`terminatedAt`) y el motivo, y el responsable solo queda en los logs de Vercel (`[finalizarContrato] … por <id>`), que en el plan actual se conservan 1 hora.
+- Qué cambiar: columna opcional `Contract.terminatedById` (uuid, FK a `Profile`, nullable) y guardarla en `finalizarContrato` y `anularContrato`.
+- Pasos: migración aditiva con `prisma migrate dev` en `main`; después, en `administraciones/actions.ts`, agregar `terminatedById: profile.id` al `update` de las dos acciones y mostrarlo en la ficha del contrato.
+- Riesgo y verificación: bajo (columna nueva nullable). Cerrar un contrato de prueba en local y ver el responsable en la ficha.
+- Código que depende de esto: ninguno todavía.
+- Estado: pendiente, a decidir.

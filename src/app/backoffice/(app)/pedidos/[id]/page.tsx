@@ -79,6 +79,8 @@ export default async function PedidoDetailPage({ params }: PageProps) {
                 </ActionForm>
               )}
             </>
+          ) : pedido.estado !== "ABIERTO" && pedido.estado !== "EN_BUSQUEDA" ? (
+            <span className="text-muted italic">Cerrado: para tomarlo, primero volvé a abrirlo.</span>
           ) : (
             <>
               <span className="text-muted italic">Nadie lo tomó todavía</span>

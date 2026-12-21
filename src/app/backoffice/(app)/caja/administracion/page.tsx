@@ -84,7 +84,8 @@ export default async function AdministracionCajaPage() {
                       </div>
 
                       <ActionForm mensajeExito="Cobro confirmado" action={confirmarCobroComision.bind(null, p.id)} className="flex items-center gap-2 pt-1 border-t border-border/40">
-                        <select name="method" defaultValue="TRANSFERENCIA" className="field flex-1 py-1.5 text-xs" required>
+                        <select name="method" defaultValue="" className="field flex-1 py-1.5 text-xs" required>
+                          <option value="" disabled>Medio…</option>
                           <option value="EFECTIVO">Efectivo</option>
                           <option value="TRANSFERENCIA">Transferencia</option>
                         </select>
@@ -128,7 +129,8 @@ export default async function AdministracionCajaPage() {
                         </td>
                         <td className="px-4 py-3 text-right">
                           <ActionForm mensajeExito="Cobro confirmado" action={confirmarCobroComision.bind(null, p.id)} className="inline-flex items-center gap-1.5">
-                            <select name="method" defaultValue="TRANSFERENCIA" className="field w-auto py-1 text-xs" required>
+                            <select name="method" defaultValue="" className="field w-auto py-1 text-xs" required>
+                              <option value="" disabled>Medio…</option>
                               <option value="EFECTIVO">Efectivo</option>
                               <option value="TRANSFERENCIA">Transferencia</option>
                             </select>
