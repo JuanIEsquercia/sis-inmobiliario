@@ -16,7 +16,8 @@ export interface FiltroRendicion {
   year: number;
   month: number;
   groupId: number | null;
-  ownerId: number | null;
+  /** Vacío: todos los titulares del grupo. */
+  ownerIds: number[];
 }
 
 export async function getLiquidacionesParaRendir(scope: ContractGroupScope, f: FiltroRendicion): Promise<LiquidacionParaRendir[]> {
@@ -30,7 +31,7 @@ export async function getLiquidacionesParaRendir(scope: ContractGroupScope, f: F
         isAdministered: true,
         status: { not: "ANULADO" },
         ...(f.groupId !== null ? { groupId: f.groupId } : {}),
-        ...(f.ownerId !== null ? { ownerId: f.ownerId } : {}),
+        ...(f.ownerIds.length > 0 ? { ownerId: { in: f.ownerIds } } : {}),
         // Los que tienen liquidación del período, o los que estaban
         // vigentes ese mes aunque no la tengan (salen como "sin
         // liquidación", para que no pase desapercibido).

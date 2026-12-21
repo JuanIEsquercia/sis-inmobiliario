@@ -4,12 +4,13 @@ import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { armarRendicion, type FilaRendicion, type TotalesRendicion } from "@/lib/rendicion";
 import { getLiquidacionesParaRendir, getOpcionesRendicion } from "@/lib/rendicion-datos";
 import { conDesde } from "@/lib/navegacion";
+import { TitularesPicker } from "@/components/backoffice/TitularesPicker";
 import { ESTADOS, MESES, fmtMoney, leerFiltro, queryDe, type ParamsRendicion } from "./filtro";
 
 // Rendición de cuentas al propietario — VISTA PREVIA: se calcula en el
 // momento con las liquidaciones del período y no se guarda. Hasta que
 // exista la ficha "Rendir a" (docs/plan-rendiciones.md) se rinde por
-// grupo de contratos y, opcionalmente, por titular.
+// grupo de contratos y/o por uno o más titulares juntos.
 
 const ESTA_PANTALLA = "/backoffice/administraciones/rendiciones";
 
@@ -21,7 +22,7 @@ export default async function RendicionesPage({ searchParams }: PageProps) {
   const profile = await requirePermission("administraciones.ver");
   const scope = await getContractGroupScope(profile);
   const filtro = leerFiltro(await searchParams);
-  const elegido = filtro.groupId !== null || filtro.ownerId !== null;
+  const elegido = filtro.groupId !== null || filtro.ownerIds.length > 0;
 
   const [opciones, liquidaciones] = await Promise.all([
     getOpcionesRendicion(scope, filtro.groupId),
@@ -58,16 +59,14 @@ export default async function RendicionesPage({ searchParams }: PageProps) {
             ))}
           </select>
         </label>
+        <TitularesPicker
+          key={`${filtro.groupId}-${filtro.ownerIds.join(",")}`}
+          titulares={opciones.titulares}
+          elegidos={filtro.ownerIds}
+        />
         <label className="flex flex-col gap-1 text-xs text-muted">
-          Titular (opcional)
-          <select name="titular" defaultValue={filtro.ownerId ?? ""} className="field">
-            <option value="">Todos los titulares</option>
-            {opciones.titulares.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.lastName}, {t.firstName}
-              </option>
-            ))}
-          </select>
+          Nombre en la rendición (opcional)
+          <input name="nombre" defaultValue={filtro.nombre} placeholder="Ej.: Familia Sottile" className="field" />
         </label>
         <button type="submit" className="rounded-lg border border-border bg-surface px-4 py-2 text-sm font-semibold hover:bg-surface/60">
           Ver rendición
@@ -75,7 +74,10 @@ export default async function RendicionesPage({ searchParams }: PageProps) {
       </form>
 
       {!elegido ? (
-        <p className="text-sm text-muted">Elegí un grupo o un titular para armar la rendición.</p>
+        <p className="text-sm text-muted">
+          Elegí un grupo o uno o más titulares para armar la rendición. Si cambiás de grupo, tocá &quot;Ver rendición&quot;
+          para actualizar la lista de titulares.
+        </p>
       ) : rendicion.filas.length === 0 ? (
         <p className="text-sm text-muted">No hay contratos administrados con liquidación en {periodo} para ese filtro.</p>
       ) : (

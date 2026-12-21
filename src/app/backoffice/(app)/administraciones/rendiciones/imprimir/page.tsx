@@ -22,15 +22,18 @@ export default async function ImprimirRendicionPage({ searchParams }: PageProps)
   const filtro = leerFiltro(await searchParams);
   const [opciones, liquidaciones] = await Promise.all([
     getOpcionesRendicion(scope, filtro.groupId),
-    filtro.groupId !== null || filtro.ownerId !== null ? getLiquidacionesParaRendir(scope, filtro) : Promise.resolve([]),
+    filtro.groupId !== null || filtro.ownerIds.length > 0 ? getLiquidacionesParaRendir(scope, filtro) : Promise.resolve([]),
   ]);
   const r = armarRendicion(liquidaciones);
   const moneda = r.monedas.length === 1 ? r.monedas[0] : "";
   const m = (n: number) => `${moneda} ${fmtMoney(n)}`.trim();
 
-  const titular = opciones.titulares.find((t) => t.id === filtro.ownerId);
+  // A quién se le rinde: el nombre elegido ("Familia Sottile"), o los
+  // titulares elegidos, o el grupo.
+  const elegidos = opciones.titulares.filter((t) => filtro.ownerIds.includes(t.id));
   const grupo = opciones.grupos.find((g) => g.id === filtro.groupId);
-  const destinatario = titular ? `${titular.firstName} ${titular.lastName}` : grupo?.name ?? "";
+  const destinatario =
+    filtro.nombre || (elegidos.length > 0 ? elegidos.map((t) => `${t.firstName} ${t.lastName}`).join(" · ") : grupo?.name ?? "");
 
   return (
     <div

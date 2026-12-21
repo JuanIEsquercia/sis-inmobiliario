@@ -1,4 +1,7 @@
-// Lee los filtros de la rendición de la URL (?mes=2026-12&grupo=3&titular=5).
+// Lee los filtros de la rendición de la URL
+// (?mes=2026-12&grupo=3&titular=5&titular=8&nombre=Familia+Sottile).
+// Varios titulares van en una sola rendición; `nombre` es cómo se titula
+// (si no, los nombres de los titulares o el del grupo).
 // Sin mes: el mes anterior al actual, que es el que se rinde a principio
 // de mes.
 import { mesActualArgentina } from "@/lib/alquileres";
@@ -7,7 +10,8 @@ import type { FiltroRendicion } from "@/lib/rendicion-datos";
 export interface ParamsRendicion {
   mes?: string;
   grupo?: string;
-  titular?: string;
+  titular?: string | string[];
+  nombre?: string;
 }
 
 export const MESES = [
@@ -15,7 +19,7 @@ export const MESES = [
   "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre",
 ];
 
-export function leerFiltro(p: ParamsRendicion): FiltroRendicion & { mesValue: string } {
+export function leerFiltro(p: ParamsRendicion): FiltroRendicion & { mesValue: string; nombre: string } {
   const actual = mesActualArgentina();
   const anterior = new Date(Date.UTC(actual.year, actual.month - 2, 1));
   let year = anterior.getUTCFullYear();
@@ -30,15 +34,17 @@ export function leerFiltro(p: ParamsRendicion): FiltroRendicion & { mesValue: st
     year,
     month,
     groupId: entero(p.grupo),
-    ownerId: entero(p.titular),
+    ownerIds: [...new Set((Array.isArray(p.titular) ? p.titular : p.titular ? [p.titular] : []).map(entero).filter((n): n is number => n !== null))],
     mesValue: `${year}-${String(month).padStart(2, "0")}`,
+    nombre: (p.nombre ?? "").trim().slice(0, 120),
   };
 }
 
-export function queryDe(f: FiltroRendicion & { mesValue: string }): string {
+export function queryDe(f: FiltroRendicion & { mesValue: string; nombre: string }): string {
   const q = new URLSearchParams({ mes: f.mesValue });
   if (f.groupId !== null) q.set("grupo", String(f.groupId));
-  if (f.ownerId !== null) q.set("titular", String(f.ownerId));
+  for (const id of f.ownerIds) q.append("titular", String(id));
+  if (f.nombre) q.set("nombre", f.nombre);
   return q.toString();
 }
 
