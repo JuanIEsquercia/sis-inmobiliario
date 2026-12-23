@@ -12,7 +12,7 @@ import { SubmitButton } from "@/components/backoffice/SubmitButton";
 import { crearVenta, buscarUnidadesCaja, buscarClientesCaja } from "../../actions";
 
 export default async function NuevaVentaPage() {
-  const profile = await requirePermission("caja.ventas.crear");
+  await requirePermission("caja.ventas.crear");
   const [agents, scheme] = await Promise.all([getAgents(), getActiveCommissionScheme("VENTA")]);
 
   return (
@@ -85,9 +85,11 @@ export default async function NuevaVentaPage() {
           <fieldset className="flex flex-col gap-5 rounded-3xl border border-border/70 bg-surface p-6 sm:p-7 shadow-sm">
             <legend className="px-2 text-xs font-extrabold uppercase tracking-wider text-muted">Agentes de la Inmobiliaria</legend>
             <div className="flex flex-col gap-4.5 w-full">
+              {/* Sin default a quien carga la venta: vendedor y captador
+                  definen a quién se le paga la comisión, así que se eligen
+                  a mano (pedido del 22/12). Cargar no es vender. */}
               <AgentSelect
                 agents={agents}
-                defaultValue={profile.id}
                 name="vendedorAgentId"
                 label="Agente vendedor"
                 required={false}

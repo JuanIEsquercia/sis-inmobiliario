@@ -614,7 +614,9 @@ export default async function ContractDetailPage({ params, searchParams }: PageP
                   <>
                     <AgentSelect
                       agents={agents}
-                      defaultValue={contract.vendedorAgentId ?? profile.id}
+                      // Sin default a quien está mirando: define a quién se
+                      // le paga la comisión (ver el alta, nuevo/page.tsx).
+                      defaultValue={contract.vendedorAgentId ?? undefined}
                       name="vendedorAgentId"
                       label="Agente vendedor"
                       required={false}
