@@ -18,6 +18,7 @@ import { revisarCoherencia } from "../../src/lib/coherencia-descripcion";
 import { armarRendicion, filaDeRendicion, type LiquidacionParaRendir } from "../../src/lib/rendicion";
 import { planFotosDesdeAdinco } from "../../src/lib/fotos-adinco";
 import * as IM from "../../src/lib/imputacion";
+import * as PC from "../../src/lib/periodo-caja";
 
 let n = 0;
 const t = (nombre: string, fn: () => void) => { fn(); n++; console.log("OK ", nombre); };
@@ -745,6 +746,47 @@ t("imputación: mes sin enviar bloquea; saldada antes del sistema y meses poster
   assert.throws(() => IM.imputarCobro(sinEnviar, dic, 100), /Noviembre 2026, que todavía no se le envió/);
   assert.match(IM.motivoNoEnviar(sinEnviar, dic)!, /sin enviar al inquilino/);
   assert.deepEqual(IM.deudasAnteriores([liqI(10, 10, "PENDIENTE", 100, 0, true), liqI(13, 12, "ENVIADA", 100)], { ...dic, periodMonth: 11 }), []);
+});
+
+// Período de Egresos: mismos cortes UTC que el Consolidado.
+const hoyDic = new Date("2026-12-28T15:00:00Z");
+t("período: sin parámetros es el mes actual", () => {
+  const p = PC.resolverPeriodo({}, hoyDic);
+  assert.equal(p.vista, "mensual");
+  assert.equal(p.desde.toISOString(), "2026-12-01T00:00:00.000Z");
+  assert.equal(p.hasta.toISOString(), "2027-01-01T00:00:00.000Z");
+  assert.equal(p.etiqueta, "Diciembre 2026");
+});
+t("período: semestral y anual", () => {
+  const s2 = PC.resolverPeriodo({ vista: "semestral", anio: "2026", semestre: "2" }, hoyDic);
+  assert.equal(s2.desde.toISOString(), "2026-07-01T00:00:00.000Z");
+  assert.equal(s2.hasta.toISOString(), "2027-01-01T00:00:00.000Z");
+  assert.deepEqual(s2.meses.map((m) => m.mes), [7, 8, 9, 10, 11, 12]);
+  const a = PC.resolverPeriodo({ vista: "anual", anio: "2025" }, hoyDic);
+  assert.equal(a.meses.length, 12);
+  assert.equal(a.hasta.toISOString(), "2026-01-01T00:00:00.000Z");
+  assert.equal(a.etiqueta, "Año 2025");
+});
+t("período: parámetros inválidos caen al actual", () => {
+  const p = PC.resolverPeriodo({ vista: "x", mes: "13", anio: "abc" }, hoyDic);
+  assert.equal(p.vista, "mensual");
+  assert.equal(p.mes, 12);
+  assert.equal(p.anio, 2026);
+});
+t("período: links conservan categoría", () => {
+  const p = PC.resolverPeriodo({ vista: "mensual", mes: "3", anio: "2026" }, hoyDic);
+  assert.equal(PC.paramsDePeriodo(p, { categoria: 4 }), "vista=mensual&anio=2026&mes=3&categoria=4");
+  assert.equal(PC.paramsDePeriodo({ ...p, vista: "semestral", semestre: 1 }), "vista=semestral&anio=2026&semestre=1");
+});
+t("período: suma por mes y moneda", () => {
+  const items = [
+    { d: new Date("2026-10-31T00:00:00Z"), c: "ARS", m: 100 },
+    { d: new Date("2026-10-01T00:00:00Z"), c: "ARS", m: 50 },
+    { d: new Date("2026-11-01T00:00:00Z"), c: "USD", m: 7 },
+  ];
+  const r = PC.sumarPor(items, (i) => PC.claveMes(i.d), (i) => i.c, (i) => i.m);
+  assert.equal(r.get("2026-10")?.get("ARS"), 150);
+  assert.equal(r.get("2026-11")?.get("USD"), 7);
 });
 
 console.log(`\n${n} pruebas OK`);

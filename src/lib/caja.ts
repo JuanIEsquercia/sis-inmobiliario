@@ -8,15 +8,33 @@ export async function getExpenseCategories() {
   return withRetry(() => prisma.expenseCategory.findMany({ orderBy: [{ type: "asc" }, { name: "asc" }] }));
 }
 
-export async function getExpenses(filters?: { categoryId?: number }) {
-  return withRetry(() =>
-    prisma.expense.findMany({
-      where: filters?.categoryId ? { categoryId: filters.categoryId } : undefined,
-      include: { category: true },
-      orderBy: { occurredAt: "desc" },
-      take: 200,
-    })
+// Egresos de un período [desde, hasta): los gastos cargados (con su
+// categoría) y lo pagado a agentes, que el Consolidado también cuenta
+// como egreso. Sin tope de filas: antes la lista traía los últimos 200
+// gastos de toda la historia y el "total" sumaba solo esos, sin fecha.
+// Los pagos a agentes no tienen categoría: con filtro de categoría no
+// se traen, y tampoco si quien mira no tiene permiso para verlos.
+export async function getEgresosDelPeriodo(
+  desde: Date,
+  hasta: Date,
+  { categoryId, incluirAgentes }: { categoryId?: number; incluirAgentes: boolean }
+) {
+  const [expenses, agentPayments] = await withRetry(() =>
+    Promise.all([
+      prisma.expense.findMany({
+        where: { occurredAt: { gte: desde, lt: hasta }, ...(categoryId ? { categoryId } : {}) },
+        include: { category: true },
+        orderBy: { occurredAt: "desc" },
+      }),
+      categoryId || !incluirAgentes
+        ? Promise.resolve([])
+        : prisma.agentDebtPayment.findMany({
+            where: { paidAt: { gte: desde, lt: hasta } },
+            select: { paidAt: true, amount: true, currency: true },
+          }),
+    ])
   );
+  return { expenses, agentPayments };
 }
 
 // Todo lo que compone el neto real de un mes ya cerrado: ingresos
@@ -362,8 +380,8 @@ export async function getAppraisalById(id: number, agentId: string | null = null
 // traía `unit`/`tenant`/`vendedorAgent`/`captadorAgent` enteros (con
 // notas, teléfonos, fotos, timestamps...) de TODAS las comisiones de la
 // historia, sin tope: medido, esta sola consulta tardaba 4,4 s. Con
-// select acotado y tope de 200 (mismo criterio que getCashMovements y
-// getExpenses) queda en una fracción, y el detalle completo sigue
+// select acotado y tope de 200 (mismo criterio que getCashMovements)
+// queda en una fracción, y el detalle completo sigue
 // estando en getRentalCommissionById cuando se abre una.
 export async function getRentalCommissions(agentId: string | null = null) {
   return withRetry(() =>
