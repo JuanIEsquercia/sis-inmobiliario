@@ -342,7 +342,12 @@ export async function getPaymentById(id: number, scope: ContractGroupScope) {
       include: {
         contract: { include: { unit: true, tenant: true, owner: true } },
         items: { include: { concept: true }, orderBy: { id: "asc" } },
-        partialPayments: { orderBy: { paidAt: "asc" } },
+        partialPayments: {
+          orderBy: { paidAt: "asc" },
+          include: { createdBy: { select: { firstName: true, lastName: true } } },
+        },
+        sentBy: { select: { firstName: true, lastName: true } },
+        ownerPaidBy: { select: { firstName: true, lastName: true } },
       },
     })
   );

@@ -20,6 +20,7 @@ import {
 import { DatePicker } from "@/components/backoffice/DatePicker";
 import { RutaNavegacion } from "@/components/backoffice/RutaNavegacion";
 import { destinoVolver } from "@/lib/navegacion";
+import { agentLabel } from "@/lib/caja";
 
 const monthNames = [
   "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
@@ -324,6 +325,9 @@ export default async function LiquidacionDetailPage({ params, searchParams }: Pa
                               {p.method && ` · ${p.method === "EFECTIVO" ? "Efectivo" : "Transferencia"}`}
                             </span>
                             {p.notes && <span className="text-[10px] text-muted/75 font-normal">{p.notes}</span>}
+                            {p.createdBy && (
+                              <span className="text-[10px] text-muted/75 font-normal">Registrado por {agentLabel(p.createdBy)}</span>
+                            )}
                           </div>
                           <span className="text-foreground font-semibold flex-none">
                             {payment.currency} {fmtMoney(Number(p.amount))}
@@ -454,6 +458,7 @@ export default async function LiquidacionDetailPage({ params, searchParams }: Pa
                 <p className="text-xs text-muted">
                   Pagado el {fmtDate.format(payment.ownerPaidAt)} ·{" "}
                   {payment.ownerPaymentMethod === "EFECTIVO" ? "Efectivo" : "Transferencia"}
+                  {payment.ownerPaidBy && ` · Registrado por ${agentLabel(payment.ownerPaidBy)}`}
                 </p>
               ) : !settlement.requiereGiro ? (
                 /* El inquilino le pagó directo al propietario: no hay
@@ -516,7 +521,10 @@ export default async function LiquidacionDetailPage({ params, searchParams }: Pa
           {/* Fechas de Registro */}
           <div className="text-[11px] text-muted flex flex-col gap-1 pl-1">
             {isSent && payment.sentAt && (
-              <span>Enviada el {fmtDate.format(payment.sentAt)}</span>
+              <span>
+                Enviada el {fmtDate.format(payment.sentAt)}
+                {payment.sentBy && ` por ${agentLabel(payment.sentBy)}`}
+              </span>
             )}
             {isPaid && payment.paidAt && (
               <span>Pagada el {fmtDate.format(payment.paidAt)} (Total: {payment.currency} {fmtMoney(cobrado)})</span>

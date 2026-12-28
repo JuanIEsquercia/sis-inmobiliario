@@ -2,11 +2,11 @@ import Link from "next/link";
 import { requirePermission } from "@/lib/auth";
 import { getEgresosDelPeriodo, getExpenseCategories } from "@/lib/caja";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
-import { CustomMonthPicker } from "@/components/backoffice/CustomMonthPicker";
+import { PeriodoSelector, hrefPeriodo as hrefPeriodoBase } from "@/components/backoffice/PeriodoSelector";
 import { EgresosAcciones } from "@/components/backoffice/EgresosAcciones";
 import { CategoriaFiltro } from "@/components/backoffice/CategoriaFiltro";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
-import { claveMes, paramsDePeriodo, resolverPeriodo, sumarPor, type Periodo, type VistaPeriodo } from "@/lib/periodo-caja";
+import { claveMes, resolverPeriodo, sumarPor, type Periodo } from "@/lib/periodo-caja";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeZone: "UTC" });
 const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
@@ -45,41 +45,7 @@ function Montos({ m, className = "" }: { m?: PorMoneda; className?: string }) {
 }
 
 function hrefPeriodo(p: Pick<Periodo, "vista" | "anio" | "mes" | "semestre">, categoria?: number) {
-  return `${BASE}?${paramsDePeriodo(p, { categoria })}`;
-}
-
-// A dónde lleva cada pestaña desde el período actual: el mes de hoy si
-// cae dentro del período mirado; si no, el primero del período.
-function hrefVista(v: VistaPeriodo, p: Periodo, ahora: Date, categoria?: number) {
-  const mesHoy = ahora.getUTCMonth() + 1;
-  const hoyAdentro = ahora.getUTCFullYear() === p.anio && p.meses.some((m) => m.mes === mesHoy);
-  const mes = hoyAdentro ? mesHoy : p.mes;
-  const semestre: 1 | 2 = p.vista === "semestral" ? p.semestre : mes > 6 ? 2 : 1;
-  return hrefPeriodo({ vista: v, anio: p.anio, mes, semestre }, categoria);
-}
-
-function hrefCorrido(p: Periodo, paso: -1 | 1, categoria?: number) {
-  if (p.vista === "anual") return hrefPeriodo({ ...p, anio: p.anio + paso }, categoria);
-  if (p.vista === "semestral") {
-    const indice = p.anio * 2 + (p.semestre - 1) + paso;
-    return hrefPeriodo({ ...p, anio: Math.floor(indice / 2), semestre: ((indice % 2) + 1) as 1 | 2 }, categoria);
-  }
-  const indice = p.anio * 12 + (p.mes - 1) + paso;
-  return hrefPeriodo({ ...p, anio: Math.floor(indice / 12), mes: (indice % 12) + 1 }, categoria);
-}
-
-function Flecha({ href, label, dir }: { href: string; label: string; dir: "izq" | "der" }) {
-  return (
-    <Link
-      href={href}
-      aria-label={label}
-      className="flex h-8 w-8 items-center justify-center rounded-xl border border-border/60 text-muted transition-colors hover:bg-accent-soft/40 hover:text-accent"
-    >
-      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.3">
-        <path strokeLinecap="round" strokeLinejoin="round" d={dir === "izq" ? "M15 19l-7-7 7-7" : "M9 5l7 7-7 7"} />
-      </svg>
-    </Link>
-  );
+  return hrefPeriodoBase(BASE, p, { categoria: categoria ? String(categoria) : undefined });
 }
 
 function Cifra({ label, valor, destacado = false }: { label: string; valor: number; destacado?: boolean }) {
@@ -165,35 +131,11 @@ export default async function EgresosPage({ searchParams }: PageProps) {
 
       {/* Una sola barra: tipo de período, cuál, y categoría. */}
       <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 shadow-xs lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex flex-wrap items-center gap-3">
-          <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-background/50 p-1">
-            {(["mensual", "semestral", "anual"] as const).map((v) => (
-              <Link
-                key={v}
-                href={hrefVista(v, periodo, ahora, categoryId)}
-                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-all ${
-                  periodo.vista === v ? "bg-accent text-accent-foreground shadow-sm" : "text-muted hover:text-foreground"
-                }`}
-              >
-                {v === "mensual" ? "Mes" : v === "semestral" ? "Semestre" : "Año"}
-              </Link>
-            ))}
-          </div>
-          <div className="flex items-center gap-2">
-            <Flecha href={hrefCorrido(periodo, -1, categoryId)} label="Período anterior" dir="izq" />
-            {periodo.vista === "mensual" ? (
-              <CustomMonthPicker
-                month={periodo.mes}
-                year={periodo.anio}
-                basePath={BASE}
-                params={categoryId ? { categoria: String(categoryId) } : undefined}
-              />
-            ) : (
-              <span className="min-w-36 text-center text-sm font-extrabold text-foreground tracking-tight">{periodo.etiqueta}</span>
-            )}
-            <Flecha href={hrefCorrido(periodo, 1, categoryId)} label="Período siguiente" dir="der" />
-          </div>
-        </div>
+        <PeriodoSelector
+          periodo={periodo}
+          basePath={BASE}
+          extra={{ categoria: categoryId ? String(categoryId) : undefined }}
+        />
         {categories.length > 0 && (
           <CategoriaFiltro categories={categories} selected={categoryId} baseHref={hrefPeriodo(periodo)} />
         )}
