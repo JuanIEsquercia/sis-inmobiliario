@@ -166,13 +166,16 @@ export const PERMISSION_TREE: PermissionGroup[] = [
   },
   {
     key: "metricas",
-    label: "Métricas del sitio",
+    label: "Métricas",
     children: [
       // Qué se busca, qué propiedades se miran y de dónde llegan las
       // visitas (docs/plan-metricas.md). Es información del negocio: por
       // default solo la ve el administrador (ADMIN tiene todo el
       // catálogo); a un agente se le da a mano si hace falta.
       { key: "metricas.ver", label: "Ver el tablero de métricas del sitio (búsquedas, vistas y tráfico)" },
+      // Cuánto hizo cada usuario: liquidaciones enviadas, cobros, pagos a
+      // propietarios... Muestra a todo el equipo, así que va aparte.
+      { key: "metricas.equipo.ver", label: "Ver las métricas del equipo (qué hizo cada usuario por mes)" },
     ],
   },
   {
@@ -240,6 +243,8 @@ export const PERMISSION_IMPLIES: Record<string, string[]> = {
   "presupuestos.crear": ["presupuestos.ver"],
   "presupuestos.conceptos.gestionar": ["presupuestos.ver"],
   "usuarios.gestionar": ["usuarios.ver"],
+  // La sección Métricas entra por la pestaña del sitio.
+  "metricas.equipo.ver": ["metricas.ver"],
 };
 
 // Cierre transitivo de PERMISSION_IMPLIES sobre un set de claves

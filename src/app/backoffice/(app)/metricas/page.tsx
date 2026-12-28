@@ -4,6 +4,7 @@ import { obtenerMetricas, resolverPeriodo, type Metricas } from "@/lib/metricas"
 import { ETIQUETA_DISPOSITIVO, ETIQUETA_ORIGEN, ETIQUETA_SISTEMA, ORIGENES_IA } from "@/lib/eventos";
 import { operationLabel } from "@/lib/format";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
+import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 
 // Tablero de métricas del sitio público (docs/plan-metricas.md). Los
 // datos los registra /api/eventos desde el día que se activó: no hay
@@ -39,6 +40,7 @@ export default async function MetricasPage({ searchParams }: PageProps) {
   return (
     <div className="space-y-8">
       <div>
+        <SeccionTabs ruta="/backoffice/metricas" />
         <h1 className="mb-1 text-xl font-semibold text-foreground">Métricas del sitio</h1>
         <p className="text-sm text-muted">
           Qué se busca, qué propiedades se miran y de dónde llegan las visitas — {periodo.etiqueta}. Medición anónima, sin

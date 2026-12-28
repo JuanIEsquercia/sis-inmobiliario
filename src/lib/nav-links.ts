@@ -97,7 +97,15 @@ export const NAV_SECTIONS: NavSection[] = [
       { href: "/backoffice/usuarios/grupos", label: "Grupos de contratos", permission: "administraciones.grupos.gestionar" },
     ],
   },
-  { href: "/backoffice/metricas", label: "Métricas del sitio", permission: "metricas.ver" },
+  {
+    href: "/backoffice/metricas",
+    label: "Métricas",
+    permission: "metricas.ver",
+    children: [
+      { href: "/backoffice/metricas", label: "Sitio" },
+      { href: "/backoffice/metricas/equipo", label: "Equipo", permission: "metricas.equipo.ver" },
+    ],
+  },
   { href: "/backoffice/sitio", label: "Sitio público", permission: "sitio.gestionar" },
 ];
 

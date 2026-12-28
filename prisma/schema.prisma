@@ -433,32 +433,35 @@ model Profile {
   indexacionesAplicadas Indexation[]       @relation("IndexationAplicadaPor")
   documentosSubidos     ContractDocument[]
 
-  rentalCommissionsAsVendedor RentalCommission[]     @relation("RentalCommissionVendedor")
-  rentalCommissionsAsCaptador RentalCommission[]     @relation("RentalCommissionCaptador")
-  rentalCommissionsCreadas    RentalCommission[]     @relation("RentalCommissionCreadoPor")
-  salesAsVendedor             Sale[]                 @relation("SaleVendedor")
-  salesAsCaptador             Sale[]                 @relation("SaleCaptador")
-  salesCreadas                Sale[]                 @relation("SaleCreadoPor")
-  appraisalsAsVendedor        Appraisal[]            @relation("AppraisalVendedor")
-  appraisalsCreadas           Appraisal[]            @relation("AppraisalCreadoPor")
-  appraisalReportsSubidos     Appraisal[]            @relation("AppraisalReportUploadedBy")
-  commissionSchemesAsFijo     CommissionScheme[]     @relation("CommissionSchemeAgenteFijo")
-  commissionSchemesCreadas    CommissionScheme[]     @relation("CommissionSchemeCreadoPor")
-  contractGroupsCreadas       ContractGroup[]        @relation("ContractGroupCreadoPor")
+  rentalCommissionsAsVendedor RentalCommission[]      @relation("RentalCommissionVendedor")
+  rentalCommissionsAsCaptador RentalCommission[]      @relation("RentalCommissionCaptador")
+  rentalCommissionsCreadas    RentalCommission[]      @relation("RentalCommissionCreadoPor")
+  salesAsVendedor             Sale[]                  @relation("SaleVendedor")
+  salesAsCaptador             Sale[]                  @relation("SaleCaptador")
+  salesCreadas                Sale[]                  @relation("SaleCreadoPor")
+  appraisalsAsVendedor        Appraisal[]             @relation("AppraisalVendedor")
+  appraisalsCreadas           Appraisal[]             @relation("AppraisalCreadoPor")
+  appraisalReportsSubidos     Appraisal[]             @relation("AppraisalReportUploadedBy")
+  commissionSchemesAsFijo     CommissionScheme[]      @relation("CommissionSchemeAgenteFijo")
+  commissionSchemesCreadas    CommissionScheme[]      @relation("CommissionSchemeCreadoPor")
+  contractGroupsCreadas       ContractGroup[]         @relation("ContractGroupCreadoPor")
   contractGroupMemberships    ProfileContractGroup[]
-  agentDebtPaymentsRecibidos  AgentDebtPayment[]     @relation("AgentDebtPaymentAgente")
-  agentDebtPaymentsCreados    AgentDebtPayment[]     @relation("AgentDebtPaymentCreadoPor")
-  expensesCreadas             Expense[]              @relation("ExpenseCreadoPor")
-  partnerLogosCreados         PartnerLogo[]          @relation("PartnerLogoCreadoPor")
-  cashMovementsAsVendedor     CashMovement[]         @relation("CashMovementVendedor")
-  budgetsCreados              Budget[]               @relation("BudgetCreadoPor")
-  budgetConceptsCreados       BudgetConcept[]        @relation("BudgetConceptCreadoPor")
-  creditChecksConsultados     CreditCheck[]          @relation("CreditCheckConsultadoPor")
-  listingsCaptados            Listing[]              @relation("ListingCaptador")
-  listingsCreados             Listing[]              @relation("ListingCreadoPor")
-  visitsAsVendedor            Visit[]                @relation("VisitVendedor")
-  visitsReturnConfirmed       Visit[]                @relation("VisitReturnConfirmedBy")
+  agentDebtPaymentsRecibidos  AgentDebtPayment[]      @relation("AgentDebtPaymentAgente")
+  agentDebtPaymentsCreados    AgentDebtPayment[]      @relation("AgentDebtPaymentCreadoPor")
+  expensesCreadas             Expense[]               @relation("ExpenseCreadoPor")
+  partnerLogosCreados         PartnerLogo[]           @relation("PartnerLogoCreadoPor")
+  cashMovementsAsVendedor     CashMovement[]          @relation("CashMovementVendedor")
+  budgetsCreados              Budget[]                @relation("BudgetCreadoPor")
+  budgetConceptsCreados       BudgetConcept[]         @relation("BudgetConceptCreadoPor")
+  creditChecksConsultados     CreditCheck[]           @relation("CreditCheckConsultadoPor")
+  listingsCaptados            Listing[]               @relation("ListingCaptador")
+  listingsCreados             Listing[]               @relation("ListingCreadoPor")
+  visitsAsVendedor            Visit[]                 @relation("VisitVendedor")
+  visitsReturnConfirmed       Visit[]                 @relation("VisitReturnConfirmedBy")
   visitEvents                 VisitEvent[]
+  liquidacionesEnviadas       Payment[]               @relation("PaymentEnviadaPor")
+  pagosPropietarioRegistrados Payment[]               @relation("PaymentPropietarioPagadoPor")
+  cobrosRegistrados           PaymentPartialPayment[] @relation("CobroRegistradoPor")
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -890,6 +893,11 @@ model Payment {
   currency   String
   status     PaymentStatus @default(PENDIENTE)
   sentAt     DateTime? // cuándo se marcó ENVIADA
+  // Quién la envió (Métricas → Equipo: liquidaciones hechas). Si se
+  // reabre se limpia junto con sentAt, y cuenta quien la vuelva a
+  // enviar. Null en las enviadas antes de que existiera el campo.
+  sentById   String?       @db.Uuid
+  sentBy     Profile?      @relation("PaymentEnviadaPor", fields: [sentById], references: [id], onDelete: SetNull)
   paidAt     DateTime? // cuándo llegó a PAGADO (el cobro que completó el total)
   // Acumulado realmente cobrado hasta ahora — suma de partialPayments.
   // Se guarda acá además de poder sumarse desde partialPayments para
@@ -914,6 +922,9 @@ model Payment {
   // parcial: es un solo evento, igual que la confirmación de comisión.
   ownerPaidAt        DateTime?
   ownerPaymentMethod PaymentMethod?
+  // Quién registró el pago al propietario. Null en los anteriores al campo.
+  ownerPaidById      String?        @db.Uuid
+  ownerPaidBy        Profile?       @relation("PaymentPropietarioPagadoPor", fields: [ownerPaidById], references: [id], onDelete: SetNull)
 
   items           PaymentItem[]
   partialPayments PaymentPartialPayment[]
@@ -924,6 +935,8 @@ model Payment {
 
   @@unique([contractId, periodYear, periodMonth])
   @@index([status])
+  @@index([sentById, sentAt])
+  @@index([ownerPaidById, ownerPaidAt])
 }
 
 // Cada cobro registrado contra una liquidación — puede haber varios
@@ -952,9 +965,16 @@ model PaymentPartialPayment {
   receivedBy PaymentRecipient?
   notes      String?
 
+  // Quién registró el cobro en el sistema (Métricas → Equipo). No es a
+  // quién le entró la plata (eso es receivedBy). Null en los anteriores
+  // al campo.
+  createdById String?  @db.Uuid
+  createdBy   Profile? @relation("CobroRegistradoPor", fields: [createdById], references: [id], onDelete: SetNull)
+
   createdAt DateTime @default(now())
 
   @@index([paymentId])
+  @@index([createdById, createdAt])
 }
 
 // Una línea de la liquidación (Alquiler, Expensas, Agua...). El monto

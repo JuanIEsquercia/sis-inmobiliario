@@ -783,7 +783,7 @@ export const marcarLiquidacionEnviada = conAviso(async function marcarLiquidacio
   await withRetry(() =>
     prisma.payment.updateMany({
       where: { id: paymentId, status: "PENDIENTE" },
-      data: { status: "ENVIADA", sentAt: new Date() },
+      data: { status: "ENVIADA", sentAt: new Date(), sentById: profile.id },
     })
   );
 
@@ -802,7 +802,7 @@ export const reabrirLiquidacion = conAviso(async function reabrirLiquidacion(pay
   await withRetry(() =>
     prisma.payment.updateMany({
       where: { id: paymentId, status: "ENVIADA" },
-      data: { status: "PENDIENTE", sentAt: null },
+      data: { status: "PENDIENTE", sentAt: null, sentById: null },
     })
   );
 
@@ -858,7 +858,15 @@ export const registrarCobro = conAviso(async function registrarCobro(paymentId: 
           ? [`Imputado a deuda (cobro registrado en ${nombrePeriodo(payment)})`, notes].filter(Boolean).join(" · ")
           : notes;
         await tx.paymentPartialPayment.create({
-          data: { paymentId: parte.paymentId, amount: parte.monto, paidAt, method, receivedBy, notes: nota },
+          data: {
+            paymentId: parte.paymentId,
+            amount: parte.monto,
+            paidAt,
+            method,
+            receivedBy,
+            notes: nota,
+            createdById: profile.id,
+          },
         });
 
         // El total de la liquidación (lo que paga el inquilino) es
@@ -938,7 +946,7 @@ export const registrarPagoPropietario = conAviso(async function registrarPagoPro
 
       await tx.payment.update({
         where: { id: paymentId },
-        data: { ownerPaidAt: paidAt, ownerPaymentMethod: method },
+        data: { ownerPaidAt: paidAt, ownerPaymentMethod: method, ownerPaidById: profile.id },
       });
     })
   );
