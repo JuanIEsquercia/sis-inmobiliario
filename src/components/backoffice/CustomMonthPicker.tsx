@@ -28,14 +28,21 @@ export function CustomMonthPicker({
   year,
   basePath,
   q,
+  params,
 }: {
   month: number;
   year: number;
   basePath: string;
   // Búsqueda activa de la página (Liquidaciones): se conserva al cambiar de mes.
   q?: string;
+  // Otros parámetros a conservar al cambiar de mes (Egresos: vista y categoría).
+  params?: Record<string, string>;
 }) {
-  const extra = q ? `&q=${encodeURIComponent(q)}` : "";
+  const extra =
+    (q ? `&q=${encodeURIComponent(q)}` : "") +
+    Object.entries(params ?? {})
+      .map(([k, v]) => `&${encodeURIComponent(k)}=${encodeURIComponent(v)}`)
+      .join("");
   const router = useRouter();
   const [open, setOpen] = useState(false);
   const [viewYear, setViewYear] = useState(year);

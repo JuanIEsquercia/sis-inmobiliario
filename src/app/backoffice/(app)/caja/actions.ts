@@ -27,6 +27,7 @@ import {
   type CuotaEntrada,
 } from "@/lib/comisiones";
 import { getActiveCommissionScheme, toRepartoSchemeInfo } from "@/lib/caja";
+import { diaArgentina } from "@/lib/visit-rules";
 import { optionalDecimal, optionalStr, requiredDate, requiredDecimal, requiredMethod, requiredStr } from "@/lib/form-utils";
 import {
   Prisma,
@@ -755,9 +756,12 @@ export const registrarGasto = conAviso(async function registrarGasto(formData: F
   const categoryId = Number(requiredStr(formData.get("categoryId"), "Categoría"));
   const amount = requiredDecimal(formData.get("amount"), "Monto");
   const currency = requiredStr(formData.get("currency"), "Moneda");
+  // Sin fecha = hoy en Argentina, a medianoche UTC como cuando se elige
+  // en el calendario. Con `new Date()` un gasto cargado el 31 a la noche
+  // (ya 1° en UTC) caía en el mes siguiente en Egresos y el Consolidado.
   const occurredAt = optionalStr(formData.get("occurredAt"))
     ? requiredDate(formData.get("occurredAt"), "Fecha")
-    : new Date();
+    : new Date(diaArgentina());
   const methodRaw = optionalStr(formData.get("method"));
   const method = methodRaw === "EFECTIVO" || methodRaw === "TRANSFERENCIA" ? (methodRaw as PaymentMethod) : null;
   const notes = optionalStr(formData.get("notes"));
