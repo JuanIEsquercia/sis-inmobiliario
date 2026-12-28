@@ -1,14 +1,12 @@
 import Link from "next/link";
-import { ActionForm } from "@/components/backoffice/ActionForm";
 import { requirePermission } from "@/lib/auth";
 import { getEgresosDelPeriodo, getExpenseCategories } from "@/lib/caja";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
-import { DatePicker } from "@/components/backoffice/DatePicker";
 import { CustomMonthPicker } from "@/components/backoffice/CustomMonthPicker";
-import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
+import { EgresosAcciones } from "@/components/backoffice/EgresosAcciones";
+import { CategoriaFiltro } from "@/components/backoffice/CategoriaFiltro";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { claveMes, paramsDePeriodo, resolverPeriodo, sumarPor, type Periodo, type VistaPeriodo } from "@/lib/periodo-caja";
-import { crearCategoriaGasto, registrarGasto } from "../actions";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeZone: "UTC" });
 const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
@@ -84,6 +82,17 @@ function Flecha({ href, label, dir }: { href: string; label: string; dir: "izq" 
   );
 }
 
+function Cifra({ label, valor, destacado = false }: { label: string; valor: number; destacado?: boolean }) {
+  return (
+    <div className="px-5 py-3.5">
+      <span className="block text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</span>
+      <span className={`block tabular-nums tracking-tight ${destacado ? "text-xl font-extrabold text-foreground" : "text-lg font-bold text-foreground/85"}`}>
+        {fmtMoney(valor)}
+      </span>
+    </div>
+  );
+}
+
 export default async function EgresosPage({ searchParams }: PageProps) {
   // Permiso propio, ya no alcanza con caja.ver: acá están los sueldos,
   // el alquiler de la oficina y los gastos fijos del negocio, que no es
@@ -141,71 +150,54 @@ export default async function EgresosPage({ searchParams }: PageProps) {
     <div className="space-y-6">
       <SeccionTabs ruta="/backoffice/caja/egresos" />
 
-      <div>
-        <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Egresos y Gastos</h1>
-        <p className="mt-1 text-xs sm:text-sm text-muted leading-relaxed max-w-3xl">
-          Cuánto gasta la agencia por mes, semestre o año, y en qué.
-          {conAgentes && " El total incluye lo pagado a agentes, igual que el Consolidado."}
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-border/60 bg-surface p-1.5 shadow-xs w-full sm:w-fit">
-        {(["mensual", "semestral", "anual"] as const).map((v) => (
-          <Link
-            key={v}
-            href={hrefVista(v, periodo, ahora, categoryId)}
-            className={`flex-1 sm:flex-none text-center rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
-              periodo.vista === v ? "bg-accent text-accent-foreground shadow-sm" : "text-muted hover:bg-background hover:text-foreground"
-            }`}
-          >
-            {v === "mensual" ? "Mensual" : v === "semestral" ? "Semestral" : "Anual"}
-          </Link>
-        ))}
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs">
-        <span className="text-xs font-bold uppercase tracking-wider text-muted">Período:</span>
-        <Flecha href={hrefCorrido(periodo, -1, categoryId)} label="Período anterior" dir="izq" />
-        {periodo.vista === "mensual" ? (
-          <CustomMonthPicker
-            month={periodo.mes}
-            year={periodo.anio}
-            basePath={BASE}
-            params={categoryId ? { categoria: String(categoryId) } : undefined}
-          />
-        ) : (
-          <span className="text-base font-extrabold text-foreground tracking-tight">{periodo.etiqueta}</span>
-        )}
-        <Flecha href={hrefCorrido(periodo, 1, categoryId)} label="Período siguiente" dir="der" />
-      </div>
-
-      {categories.length > 0 && (
-        <div className="flex flex-wrap gap-2 text-xs font-semibold overflow-x-auto pb-1 no-scrollbar">
-          <Link
-            href={hrefPeriodo(periodo)}
-            className={`shrink-0 rounded-xl border px-3.5 py-2 transition-all ${
-              !categoryId
-                ? "border-accent bg-accent text-accent-foreground shadow-xs"
-                : "border-border/60 bg-surface text-muted hover:text-foreground"
-            }`}
-          >
-            Todas las categorías
-          </Link>
-          {categories.map((c) => (
-            <Link
-              key={c.id}
-              href={hrefPeriodo(periodo, c.id)}
-              className={`shrink-0 rounded-xl border px-3.5 py-2 transition-all ${
-                categoryId === c.id
-                  ? "border-accent bg-accent text-accent-foreground shadow-xs"
-                  : "border-border/60 bg-surface text-muted hover:text-foreground"
-              }`}
-            >
-              {c.name}
-            </Link>
-          ))}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground uppercase">Egresos y Gastos</h1>
+          <p className="mt-1 text-xs sm:text-sm text-muted leading-relaxed max-w-3xl">
+            Cuánto gasta la agencia por mes, semestre o año, y en qué.
+            {conAgentes && " El total incluye lo pagado a agentes, igual que el Consolidado."}
+          </p>
         </div>
-      )}
+        {canCreate && (
+          <EgresosAcciones categories={categories.map((c) => ({ id: c.id, name: c.name, type: c.type }))} />
+        )}
+      </div>
+
+      {/* Una sola barra: tipo de período, cuál, y categoría. */}
+      <div className="flex flex-col gap-3 rounded-2xl border border-border/60 bg-surface p-3 shadow-xs lg:flex-row lg:items-center lg:justify-between">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-background/50 p-1">
+            {(["mensual", "semestral", "anual"] as const).map((v) => (
+              <Link
+                key={v}
+                href={hrefVista(v, periodo, ahora, categoryId)}
+                className={`rounded-lg px-3 py-1.5 text-xs font-bold uppercase tracking-wider transition-all ${
+                  periodo.vista === v ? "bg-accent text-accent-foreground shadow-sm" : "text-muted hover:text-foreground"
+                }`}
+              >
+                {v === "mensual" ? "Mes" : v === "semestral" ? "Semestre" : "Año"}
+              </Link>
+            ))}
+          </div>
+          <div className="flex items-center gap-2">
+            <Flecha href={hrefCorrido(periodo, -1, categoryId)} label="Período anterior" dir="izq" />
+            {periodo.vista === "mensual" ? (
+              <CustomMonthPicker
+                month={periodo.mes}
+                year={periodo.anio}
+                basePath={BASE}
+                params={categoryId ? { categoria: String(categoryId) } : undefined}
+              />
+            ) : (
+              <span className="min-w-36 text-center text-sm font-extrabold text-foreground tracking-tight">{periodo.etiqueta}</span>
+            )}
+            <Flecha href={hrefCorrido(periodo, 1, categoryId)} label="Período siguiente" dir="der" />
+          </div>
+        </div>
+        {categories.length > 0 && (
+          <CategoriaFiltro categories={categories} selected={categoryId} baseHref={hrefPeriodo(periodo)} />
+        )}
+      </div>
 
       {!hayAlgo ? (
         <div className="rounded-2xl border border-border/60 bg-surface p-10 text-center shadow-xs">
@@ -217,17 +209,23 @@ export default async function EgresosPage({ searchParams }: PageProps) {
         </div>
       ) : (
         <div className="space-y-6">
+          {/* Totales del período en una sola línea por moneda. */}
           {monedas.map((moneda) => (
-            <div key={moneda} className={`grid grid-cols-1 gap-3.5 ${conAgentes ? "sm:grid-cols-3" : "sm:grid-cols-1 sm:max-w-sm"}`}>
-              <KpiStatCard
-                title={categoriaActual ? `${categoriaActual.name} (${moneda})` : `Gastos (${moneda})`}
-                value={fmtMoney(gastos?.get(moneda) ?? 0)}
-                subtitle={periodo.etiqueta}
+            <div
+              key={moneda}
+              className={`grid grid-cols-1 divide-y divide-border/60 rounded-2xl border border-border/60 bg-surface shadow-xs sm:divide-x sm:divide-y-0 ${
+                conAgentes ? "sm:grid-cols-3" : "sm:max-w-xs"
+              }`}
+            >
+              <Cifra
+                label={`${categoriaActual ? categoriaActual.name : "Gastos"} · ${moneda}`}
+                valor={gastos?.get(moneda) ?? 0}
+                destacado={!conAgentes}
               />
               {conAgentes && (
                 <>
-                  <KpiStatCard title={`Pagos a agentes (${moneda})`} value={fmtMoney(agentes?.get(moneda) ?? 0)} subtitle={periodo.etiqueta} />
-                  <KpiStatCard title={`Total egresos (${moneda})`} value={fmtMoney(total.get(moneda) ?? 0)} subtitle={periodo.etiqueta} />
+                  <Cifra label={`Pagos a agentes · ${moneda}`} valor={agentes?.get(moneda) ?? 0} />
+                  <Cifra label={`Total egresos · ${moneda}`} valor={total.get(moneda) ?? 0} destacado />
                 </>
               )}
             </div>
@@ -400,106 +398,6 @@ export default async function EgresosPage({ searchParams }: PageProps) {
           )}
         </div>
       )}
-      {canCreate && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-          <section className="rounded-2xl border border-dashed border-border/70 bg-surface/40 p-4 sm:p-5">
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted">Nueva Categoría</h2>
-            <ActionForm mensajeExito="Categoría creada" action={crearCategoriaGasto} className="flex flex-col gap-3">
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="categoryName" className="text-xs text-muted font-medium">
-                  Nombre*
-                </label>
-                <input id="categoryName" name="name" required className="field" placeholder="Alquiler oficina" />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="categoryType" className="text-xs text-muted font-medium">
-                  Tipo*
-                </label>
-                <select id="categoryType" name="type" required defaultValue="FIJO" className="field">
-                  <option value="FIJO">Fijo (se repite mes a mes)</option>
-                  <option value="VARIABLE">Variable (puntual, sin patrón)</option>
-                </select>
-              </div>
-              <button
-                type="submit"
-                className="h-10 w-full sm:w-fit rounded-xl border border-border bg-surface px-4 text-xs font-semibold text-foreground hover:bg-background transition-colors cursor-pointer"
-              >
-                Crear categoría
-              </button>
-            </ActionForm>
-          </section>
-
-          <section className="rounded-2xl border border-dashed border-border/70 bg-surface/40 p-4 sm:p-5">
-            <h2 className="mb-3 text-xs font-bold uppercase tracking-wider text-muted">Registrar Gasto</h2>
-            {categories.length === 0 ? (
-              <p className="text-xs text-muted">Creá primero una categoría.</p>
-            ) : (
-              <ActionForm mensajeExito="Gasto registrado" action={registrarGasto} className="flex flex-col gap-3">
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="expenseCategory" className="text-xs text-muted font-medium">
-                    Categoría*
-                  </label>
-                  <select id="expenseCategory" name="categoryId" required className="field">
-                    {categories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.name} ({typeLabels[c.type]})
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="flex gap-3">
-                  <div className="flex flex-1 flex-col gap-1.5">
-                    <label htmlFor="expenseAmount" className="text-xs text-muted font-medium">
-                      Monto*
-                    </label>
-                    <input id="expenseAmount" name="amount" type="number" step="0.01" required className="field" />
-                  </div>
-                  <div className="flex flex-col gap-1.5">
-                    <label htmlFor="expenseCurrency" className="text-xs text-muted font-medium">
-                      Moneda
-                    </label>
-                    <select id="expenseCurrency" name="currency" defaultValue="ARS" className="field w-24">
-                      <option value="ARS">ARS</option>
-                      <option value="USD">USD</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="flex flex-col sm:flex-row gap-3">
-                  <div className="flex flex-1 flex-col gap-1.5">
-                    <label htmlFor="expenseDate" className="text-xs text-muted font-medium">
-                      Fecha
-                    </label>
-                    <DatePicker id="expenseDate" name="occurredAt" />
-                  </div>
-                  <div className="flex flex-1 flex-col gap-1.5">
-                    <label htmlFor="expenseMethod" className="text-xs text-muted font-medium">
-                      Medio
-                    </label>
-                    <select id="expenseMethod" name="method" defaultValue="" className="field">
-                      <option value="">—</option>
-                      <option value="EFECTIVO">Efectivo</option>
-                      <option value="TRANSFERENCIA">Transferencia</option>
-                    </select>
-                  </div>
-                </div>
-                <div className="flex flex-col gap-1.5">
-                  <label htmlFor="expenseNotes" className="text-xs text-muted font-medium">
-                    Notas
-                  </label>
-                  <input id="expenseNotes" name="notes" className="field" placeholder="Opcional" />
-                </div>
-                <button
-                  type="submit"
-                  className="h-10 w-full sm:w-fit rounded-xl bg-accent px-5 text-xs font-bold uppercase tracking-wider text-accent-foreground hover:bg-accent-strong transition-colors cursor-pointer shadow-xs"
-                >
-                  Registrar gasto
-                </button>
-              </ActionForm>
-            )}
-          </section>
-        </div>
-      )}
-
       {expenses.length > 0 && (
         <h2 className="text-xs font-bold uppercase tracking-wider text-muted">
           Detalle de gastos — {periodo.etiqueta} ({expenses.length})
