@@ -73,7 +73,7 @@ export default async function AgenteDetailPage({ params, searchParams }: PagePro
   const paymentsEnMes = filterPaymentsByMonth(payments, monthFilter);
 
   return (
-    <div className="max-w-4xl">
+    <div className="max-w-6xl">
       {viewerProfile.permissions.includes("agentes.ver_todos") && (
         <>
           <SeccionTabs ruta={`/backoffice/agentes/${agent.id}`} />
@@ -191,7 +191,7 @@ export default async function AgenteDetailPage({ params, searchParams }: PagePro
                 <tr>
                   <th>Fecha</th>
                   <th>Imputado a</th>
-                  <th>Monto</th>
+                  <th className="text-right">Monto</th>
                   <th>Medio</th>
                   <th>Notas</th>
                 </tr>
@@ -203,7 +203,7 @@ export default async function AgenteDetailPage({ params, searchParams }: PagePro
                     <td className="text-muted">
                       {sourceLabels[p.sourceType]} · {roleLabels[p.role]}
                     </td>
-                    <td className="font-semibold text-foreground whitespace-nowrap">
+                    <td className="text-right font-semibold text-foreground whitespace-nowrap">
                       {p.currency} {fmtMoney(Number(p.amount))}
                     </td>
                     <td className="text-muted">{p.method ? methodLabels[p.method] : "—"}</td>

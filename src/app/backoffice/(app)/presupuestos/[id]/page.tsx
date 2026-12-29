@@ -150,21 +150,21 @@ function RecipientCard({
         {items.length === 0 ? (
           <p className="text-sm text-muted py-4">Sin conceptos cargados.</p>
         ) : (
-          <div className="overflow-x-auto mb-6">
-            <table className="w-full border-collapse text-left text-sm">
+          <div className="overflow-x-auto mb-6 rounded-xl border border-border/50 bg-surface">
+            <table className="bo-table">
               <thead>
-                <tr className="border-b border-border/70 text-[11px] font-bold uppercase tracking-wider text-muted">
-                  <th className="py-2 pr-4">Concepto</th>
-                  <th className="py-2 pl-4 text-right w-36">Importe</th>
+                <tr>
+                  <th>Concepto</th>
+                  <th className="text-right w-36">Importe</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-border/40">
+              <tbody>
                 {items.map((item) => (
                   <tr key={item.id}>
-                    <td className="py-3 pr-4 text-foreground font-medium leading-relaxed break-words">
+                    <td className="text-foreground font-medium leading-relaxed break-words">
                       {item.description}
                     </td>
-                    <td className="py-3 pl-4 text-right font-bold text-foreground flex-none whitespace-nowrap align-top">
+                    <td className="text-right font-bold text-foreground whitespace-nowrap align-top">
                       {item.currency} {fmtMoney(Number(item.amount))}
                     </td>
                   </tr>

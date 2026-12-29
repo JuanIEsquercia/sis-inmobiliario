@@ -3,6 +3,7 @@ import { ActionForm } from "@/components/backoffice/ActionForm";
 import { getProjection, getProjectionSettings } from "@/lib/caja";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
 import { guardarProjectionSettings } from "../actions";
 
 const monthNames = [
@@ -105,6 +106,7 @@ export default async function ProyeccionPage() {
 
               <ResponsiveDataGrid
                 isEmpty={false}
+                breakpoint="xl"
                 mobileCards={
                   <>
                     {months.map((m) => {
@@ -113,48 +115,44 @@ export default async function ProyeccionPage() {
                       const renovacion = m.renovacionesByCurrency.get(currency) ?? 0;
                       const gastosFijos = m.gastosFijosByCurrency.get(currency) ?? 0;
                       const neto = honorarios + renovacion - gastosFijos;
-                      // La banda de corrección por indexación se aplica
-                      // sobre los honorarios (el ingreso real): si sube
-                      // el alquiler, sube la comisión en la misma
-                      // proporción.
                       const bandaMin = honorarios * (1 + settings.indexationCorrectionMinPercent / 100);
                       const bandaMax = honorarios * (1 + settings.indexationCorrectionMaxPercent / 100);
+                      const mesLabel = `${monthNames[m.month - 1]} ${m.year}`;
 
                       return (
-                        <div key={`${m.year}-${m.month}`} className="rounded-2xl border border-border/60 bg-surface p-4 shadow-sm space-y-3">
-                          <div className="flex items-center justify-between border-b border-border/40 pb-2.5">
-                            <span className="font-bold text-foreground text-base">
-                              {monthNames[m.month - 1]} {m.year}
-                            </span>
-                            <span className="font-extrabold text-accent text-base">
-                              Neto: {currency} {fmtMoney(neto)}
-                            </span>
-                          </div>
-
-                          <div className="grid grid-cols-2 gap-2 text-xs">
-                            <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                              <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Honorarios Administración</span>
-                              <span className="font-semibold text-foreground">{currency} {fmtMoney(honorarios)}</span>
-                            </div>
-                            <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                              <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Comisión Renovación</span>
-                              <span className="font-semibold text-foreground">{renovacion > 0 ? `${currency} ${fmtMoney(renovacion)}` : "—"}</span>
-                            </div>
-                            <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                              <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Gastos Fijos</span>
-                              <span className="font-semibold text-foreground">{gastosFijos > 0 ? `− ${currency} ${fmtMoney(gastosFijos)}` : "—"}</span>
-                            </div>
-                            <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                              <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Honorarios Estimado Real</span>
-                              <span className="font-semibold text-foreground">
-                                {honorarios > 0 ? `${fmtMoney(bandaMin)} – ${fmtMoney(bandaMax)}` : "—"}
+                        <div
+                          key={`${m.year}-${m.month}`}
+                          className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div>
+                              <span className="text-sm font-bold text-foreground">{mesLabel}</span>
+                              <span className="block text-xs text-muted tabular-nums">
+                                Hon.: {currency} {fmtMoney(honorarios)}
                               </span>
                             </div>
+                            <span className="shrink-0 rounded-lg bg-accent-soft px-2.5 py-0.5 text-xs font-bold text-accent tabular-nums">
+                              Neto {currency} {fmtMoney(neto)}
+                            </span>
                           </div>
 
-                          <div className="rounded-xl border border-dashed border-border/60 px-2.5 py-2 text-[11px] text-muted">
-                            Cobranza administrada (del propietario, pasa por nosotros):{" "}
-                            <span className="font-semibold text-foreground">{currency} {fmtMoney(cobranza)}</span>
+                          <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-3">
+                            <span className="text-[11px] text-muted tabular-nums truncate">
+                              Cobranza: {currency} {fmtMoney(cobranza)}
+                            </span>
+                            <MobileDetailModal title={`Proyección ${mesLabel}`} subtitle={`Moneda ${currency}`} triggerLabel="Detalle">
+                              <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                                <DetailRow label="Honorarios adm." value={`${currency} ${fmtMoney(honorarios)}`} />
+                                <DetailRow
+                                  label={`Estimado (+${settings.indexationCorrectionMinPercent}/+${settings.indexationCorrectionMaxPercent}%)`}
+                                  value={honorarios > 0 ? `${fmtMoney(bandaMin)} – ${fmtMoney(bandaMax)}` : "—"}
+                                />
+                                <DetailRow label="Comisión renovación" value={renovacion > 0 ? `${currency} ${fmtMoney(renovacion)}` : "—"} />
+                                <DetailRow label="Gastos fijos" value={gastosFijos > 0 ? `− ${currency} ${fmtMoney(gastosFijos)}` : "—"} />
+                                <DetailRow label="Neto proyectado" value={`${currency} ${fmtMoney(neto)}`} highlight />
+                                <DetailRow label="Cobranza administrada" value={cobranza > 0 ? `${currency} ${fmtMoney(cobranza)}` : "—"} />
+                              </div>
+                            </MobileDetailModal>
                           </div>
                         </div>
                       );
@@ -162,16 +160,18 @@ export default async function ProyeccionPage() {
                   </>
                 }
                 table={
-                  <table className="w-full text-sm">
+                  <table className="bo-table">
                     <thead>
-                      <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                        <th className="px-4 py-3">Mes</th>
-                        <th className="px-4 py-3">Honorarios administración</th>
-                        <th className="px-4 py-3">Estimado real (+{settings.indexationCorrectionMinPercent}/+{settings.indexationCorrectionMaxPercent}%)</th>
-                        <th className="px-4 py-3">Comisión renovación</th>
-                        <th className="px-4 py-3">Gastos fijos</th>
-                        <th className="px-4 py-3 text-right">Neto proyectado</th>
-                        <th className="px-4 py-3 text-right font-normal normal-case text-muted/70">Cobranza administrada</th>
+                      <tr>
+                        <th>Mes</th>
+                        <th className="text-right">Honorarios adm.</th>
+                        <th className="text-right">
+                          Estimado (+{settings.indexationCorrectionMinPercent}/+{settings.indexationCorrectionMaxPercent}%)
+                        </th>
+                        <th className="text-right">Comisión renovación</th>
+                        <th className="text-right">Gastos fijos</th>
+                        <th className="text-right">Neto proyectado</th>
+                        <th className="text-right font-normal normal-case text-muted/70">Cobranza administrada</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -184,20 +184,18 @@ export default async function ProyeccionPage() {
                         const bandaMin = honorarios * (1 + settings.indexationCorrectionMinPercent / 100);
                         const bandaMax = honorarios * (1 + settings.indexationCorrectionMaxPercent / 100);
                         return (
-                          <tr key={`${m.year}-${m.month}`} className="border-b border-border last:border-0 hover:bg-surface">
-                            <td className="px-4 py-3 text-muted font-medium">
+                          <tr key={`${m.year}-${m.month}`}>
+                            <td className="text-muted font-medium whitespace-nowrap">
                               {monthNames[m.month - 1]} {m.year}
                             </td>
-                            <td className="px-4 py-3 font-semibold text-foreground">{fmtMoney(honorarios)}</td>
-                            <td className="px-4 py-3 text-muted">
+                            <td className="text-right font-semibold text-foreground whitespace-nowrap">{fmtMoney(honorarios)}</td>
+                            <td className="text-right text-muted whitespace-nowrap">
                               {honorarios > 0 ? `${fmtMoney(bandaMin)} – ${fmtMoney(bandaMax)}` : "—"}
                             </td>
-                            <td className="px-4 py-3 text-muted">{renovacion > 0 ? fmtMoney(renovacion) : "—"}</td>
-                            <td className="px-4 py-3 text-muted">{gastosFijos > 0 ? `− ${fmtMoney(gastosFijos)}` : "—"}</td>
-                            <td className="px-4 py-3 text-right font-bold text-foreground">{fmtMoney(neto)}</td>
-                            {/* Dato de volumen, no de ingreso — por eso
-                                va apagado y fuera del neto. */}
-                            <td className="px-4 py-3 text-right text-muted/70">{cobranza > 0 ? fmtMoney(cobranza) : "—"}</td>
+                            <td className="text-right text-muted whitespace-nowrap">{renovacion > 0 ? fmtMoney(renovacion) : "—"}</td>
+                            <td className="text-right text-muted whitespace-nowrap">{gastosFijos > 0 ? `− ${fmtMoney(gastosFijos)}` : "—"}</td>
+                            <td className="text-right font-bold text-foreground whitespace-nowrap">{fmtMoney(neto)}</td>
+                            <td className="text-right text-muted/70 whitespace-nowrap">{cobranza > 0 ? fmtMoney(cobranza) : "—"}</td>
                           </tr>
                         );
                       })}

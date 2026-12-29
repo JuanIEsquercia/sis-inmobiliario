@@ -99,14 +99,36 @@ function filtroCarteraYBusqueda(scope: ContractGroupScope, query?: string, coloc
 // gestionar acá, vive únicamente en Caja > Comisión alquileres. Sigue
 // existiendo como Contract (para el historial de la unidad) y su ficha
 // sigue siendo accesible, solo no aparece en este listado.
-export async function getContracts(scope: ContractGroupScope, query?: string) {
-  return withRetry(() =>
-    prisma.contract.findMany({
-      where: { isAdministered: true, ...filtroCarteraYBusqueda(scope, query, true) },
-      include: { unit: true, owner: true, tenant: true, group: true },
-      orderBy: { createdAt: "desc" },
-    })
+const CONTRACTS_PAGE_SIZE = 50;
+
+export async function getContracts(scope: ContractGroupScope, query?: string, page = 1) {
+  const safePage = Math.max(1, page);
+  // `true`: nivel "ver la colocación" — también los que cargó, vendió o
+  // captó, en solo lectura (ver contractPlacementWhere).
+  const where: Prisma.ContractWhereInput = { isAdministered: true, ...filtroCarteraYBusqueda(scope, query, true) };
+
+  const [items, total, totalActivos, conIndexacionPendiente] = await withRetry(() =>
+    Promise.all([
+      prisma.contract.findMany({
+        where,
+        include: { unit: true, owner: true, tenant: true, group: true },
+        orderBy: { createdAt: "desc" },
+        skip: (safePage - 1) * CONTRACTS_PAGE_SIZE,
+        take: CONTRACTS_PAGE_SIZE,
+      }),
+      prisma.contract.count({ where }),
+      prisma.contract.count({ where: { AND: [where, { status: "ACTIVO" }] } }),
+      prisma.contract.count({ where: { AND: [where, { status: "ACTIVO", nextIndexationDueAt: { not: null } }] } }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / CONTRACTS_PAGE_SIZE)),
+    totalActivos,
+    conIndexacionPendiente,
+  };
 }
 
 export interface PaymentPeriod {
@@ -746,23 +768,51 @@ function summarizePunctuality(
   return { totalPayments: payments.length, paidOnTime, paidLate, overdue, pending };
 }
 
-export async function listClients(query?: string) {
-  const q = query?.trim();
-  return withRetry(() =>
-    prisma.client.findMany({
-      where: q
-        ? {
+const CLIENTS_PAGE_SIZE = 50;
+
+export async function listClients(query?: string, page = 1) {
+  const safePage = Math.max(1, page);
+  const tokens = (query ?? "").trim().split(/\s+/).filter(Boolean).slice(0, 6);
+  const where: Prisma.ClientWhereInput | undefined =
+    tokens.length > 0
+      ? {
+          AND: tokens.map((t) => ({
             OR: [
-              { firstName: { contains: q, mode: "insensitive" } },
-              { lastName: { contains: q, mode: "insensitive" } },
-              { docId: { contains: q, mode: "insensitive" } },
+              { firstName: { contains: t, mode: "insensitive" } },
+              { lastName: { contains: t, mode: "insensitive" } },
+              { docId: { contains: t, mode: "insensitive" } },
+              { phone: { contains: t, mode: "insensitive" } },
+              { email: { contains: t, mode: "insensitive" } },
             ],
-          }
-        : undefined,
-      orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
-      take: 50,
-    })
+          })),
+        }
+      : undefined;
+
+  const [items, total, withPhone, withEmail] = await withRetry(() =>
+    Promise.all([
+      prisma.client.findMany({
+        where,
+        orderBy: [{ lastName: "asc" }, { firstName: "asc" }],
+        skip: (safePage - 1) * CLIENTS_PAGE_SIZE,
+        take: CLIENTS_PAGE_SIZE,
+      }),
+      prisma.client.count({ where }),
+      prisma.client.count({
+        where: { AND: [where ?? {}, { phone: { not: null } }, { NOT: { phone: "" } }] },
+      }),
+      prisma.client.count({
+        where: { AND: [where ?? {}, { email: { not: null } }, { NOT: { email: "" } }] },
+      }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / CLIENTS_PAGE_SIZE)),
+    withPhone,
+    withEmail,
+  };
 }
 
 // Ficha de cliente: tres bloques separados y sin cruzarse. La
@@ -806,23 +856,39 @@ export async function getClientById(id: number) {
 
 // Catálogo de propiedades para el módulo de Historial — todas las
 // unidades cargadas, tengan o no contrato activo hoy.
-export async function getUnits(query?: string) {
+const UNITS_PAGE_SIZE = 50;
+
+export async function getUnits(query?: string, page = 1) {
+  const safePage = Math.max(1, page);
   const q = query?.trim();
-  return withRetry(() =>
-    prisma.unit.findMany({
-      where: q
-        ? {
-            OR: [
-              { propertyCode: { contains: q, mode: "insensitive" } },
-              { address: { contains: q, mode: "insensitive" } },
-              { city: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : undefined,
-      include: { _count: { select: { contracts: true, sales: true, appraisals: true } } },
-      orderBy: { propertyCode: "asc" },
-    })
+  const where: Prisma.UnitWhereInput | undefined = q
+    ? {
+        OR: [
+          { propertyCode: { contains: q, mode: "insensitive" } },
+          { address: { contains: q, mode: "insensitive" } },
+          { city: { contains: q, mode: "insensitive" } },
+        ],
+      }
+    : undefined;
+
+  const [items, total] = await withRetry(() =>
+    Promise.all([
+      prisma.unit.findMany({
+        where,
+        include: { _count: { select: { contracts: true, sales: true, appraisals: true } } },
+        orderBy: { propertyCode: "asc" },
+        skip: (safePage - 1) * UNITS_PAGE_SIZE,
+        take: UNITS_PAGE_SIZE,
+      }),
+      prisma.unit.count({ where }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / UNITS_PAGE_SIZE)),
+  };
 }
 
 // Ficha de unidad: trazabilidad completa de esa propiedad (mismo código

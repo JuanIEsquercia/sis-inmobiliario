@@ -127,7 +127,7 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
         </p>
       ) : commission.installments.length > 0 ? (
         <ResponsiveDataGrid
-          breakpoint="lg"
+          breakpoint="xl"
           mobileCards={
             <>
               {commission.installments.map((installment) => {
@@ -207,7 +207,7 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
                 <tr>
                   <th>Cuota</th>
                   <th>Vence</th>
-                  <th>Monto</th>
+                  <th className="text-right">Monto</th>
                   <th>Atribuida a</th>
                   <th>Pagaré</th>
                   <th>Estado</th>
@@ -221,7 +221,7 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
                       {installment.numeroCuota}/{installment.totalCuotas}
                     </td>
                     <td className="text-muted whitespace-nowrap">{fmtDate.format(installment.dueDate)}</td>
-                    <td className="font-semibold text-foreground whitespace-nowrap">{fmtMoney(Number(installment.amount))}</td>
+                    <td className="text-right font-semibold text-foreground whitespace-nowrap">{fmtMoney(Number(installment.amount))}</td>
                     <td className="text-muted">
                       {installment.attributedTo ? partyLabels[installment.attributedTo] : "—"}
                     </td>

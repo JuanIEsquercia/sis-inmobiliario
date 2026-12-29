@@ -4,18 +4,22 @@ import { getSales, agentLabel } from "@/lib/caja";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
+import { PaginationBar } from "@/components/backoffice/PaginationBar";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
 const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
 
 interface PageProps {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }
 
 export default async function VentasPage({ searchParams }: PageProps) {
   const profile = await requirePermission("caja.ver");
-  const { q } = await searchParams;
-  const sales = await getSales(q, cajaOwnerId(profile));
+  const sp = await searchParams;
+  const q = sp.q;
+  const page = Number(sp.page) || 1;
+  const { items: sales, total, totalPages } = await getSales(q, cajaOwnerId(profile), page);
 
   return (
     <div className="space-y-6">
@@ -45,79 +49,90 @@ export default async function VentasPage({ searchParams }: PageProps) {
       <ResponsiveDataGrid
         isEmpty={sales.length === 0}
         emptyMessage={q ? "No se encontraron ventas con esa búsqueda." : "Todavía no hay ventas cargadas."}
+        breakpoint="lg"
         mobileCards={
           <>
-            {sales.map((s) => (
-              <div key={s.id} className="rounded-2xl border border-border/60 bg-surface p-4 shadow-sm space-y-3">
-                <div className="flex items-start justify-between gap-3 border-b border-border/40 pb-2.5">
-                  <div>
-                    <span className="font-mono text-xs font-bold text-accent bg-accent/10 border border-accent/20 px-2 py-0.5 rounded-lg">
-                      {s.unit.propertyCode}
-                    </span>
-                    <Link
-                      href={`/backoffice/caja/ventas/${s.id}`}
-                      className="font-bold text-foreground hover:text-accent transition-colors text-base block mt-1"
+            {sales.map((s) => {
+              const amountText = `${s.currency} ${fmtMoney(Number(s.commissionAmount))}`;
+              return (
+                <div
+                  key={s.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <Link
+                        href={`/backoffice/caja/ventas/${s.id}`}
+                        className="text-sm font-bold text-foreground hover:text-accent leading-snug"
+                      >
+                        {s.unit.address}
+                      </Link>
+                      <span className="shrink-0 rounded-lg border border-border bg-background px-2 py-0.5 text-[11px] font-medium text-muted">
+                        {fmtDate.format(s.closedAt)}
+                      </span>
+                    </div>
+                    <p className="text-xs text-muted truncate">
+                      <span className="font-mono font-semibold text-accent">{s.unit.propertyCode}</span> · Vend.:{" "}
+                      {agentLabel(s.vendedorAgent)}
+                    </p>
+                  </div>
+
+                  <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-3">
+                    <div className="tabular-nums">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">
+                        Comisión acordada
+                      </span>
+                      <span className="text-base font-bold text-foreground">{amountText}</span>
+                    </div>
+
+                    <MobileDetailModal
+                      title={s.unit.address}
+                      subtitle={`${s.unit.propertyCode} · ${fmtDate.format(s.closedAt)}`}
+                      triggerLabel="Detalle"
                     >
-                      {s.unit.address}
-                    </Link>
-                  </div>
-                  <span className="text-xs font-semibold text-muted bg-background px-2.5 py-1 rounded-lg border border-border shrink-0">
-                    {fmtDate.format(s.closedAt)}
-                  </span>
-                </div>
-
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                    <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Vendedor</span>
-                    <span className="font-semibold text-foreground truncate block">{agentLabel(s.vendedorAgent)}</span>
-                  </div>
-                  <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                    <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Captador</span>
-                    <span className="font-semibold text-foreground truncate block">{agentLabel(s.captadorAgent)}</span>
-                  </div>
-                  <div className="bg-background/50 p-2.5 rounded-xl border border-border/40 col-span-2">
-                    <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Comisión Acordada</span>
-                    <span className="font-extrabold text-foreground text-sm">
-                      {s.currency} {fmtMoney(Number(s.commissionAmount))}
-                    </span>
+                      <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                        <DetailRow label="Código" value={s.unit.propertyCode} />
+                        <DetailRow label="Fecha cierre" value={fmtDate.format(s.closedAt)} />
+                        <DetailRow label="Vendedor" value={agentLabel(s.vendedorAgent)} />
+                        <DetailRow label="Captador" value={agentLabel(s.captadorAgent)} />
+                        <DetailRow label="Comisión" value={amountText} highlight />
+                      </div>
+                      <Link
+                        href={`/backoffice/caja/ventas/${s.id}`}
+                        className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
+                      >
+                        Abrir detalle de venta
+                      </Link>
+                    </MobileDetailModal>
                   </div>
                 </div>
-
-                <div>
-                  <Link
-                    href={`/backoffice/caja/ventas/${s.id}`}
-                    className="flex h-10 w-full items-center justify-center rounded-xl bg-surface border border-border text-xs font-semibold text-foreground hover:bg-background transition-colors"
-                  >
-                    Ver Detalle de Venta
-                  </Link>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </>
         }
         table={
-          <table className="w-full text-sm">
+          <table className="bo-table">
             <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                <th className="px-4 py-3">Fecha</th>
-                <th className="px-4 py-3">Propiedad</th>
-                <th className="px-4 py-3">Vendedor</th>
-                <th className="px-4 py-3">Captador</th>
-                <th className="px-4 py-3 text-right">Comisión</th>
+              <tr>
+                <th>Fecha</th>
+                <th>Propiedad</th>
+                <th>Vendedor</th>
+                <th>Captador</th>
+                <th className="text-right">Comisión</th>
               </tr>
             </thead>
             <tbody>
               {sales.map((s) => (
-                <tr key={s.id} className="border-b border-border last:border-0 hover:bg-surface">
-                  <td className="px-4 py-3 text-muted font-medium">{fmtDate.format(s.closedAt)}</td>
-                  <td className="px-4 py-3">
-                    <Link href={`/backoffice/caja/ventas/${s.id}`} className="font-semibold text-foreground hover:underline">
-                      {s.unit.propertyCode} — {s.unit.address}
+                <tr key={s.id}>
+                  <td className="text-muted whitespace-nowrap">{fmtDate.format(s.closedAt)}</td>
+                  <td>
+                    <Link href={`/backoffice/caja/ventas/${s.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">
+                      <span className="font-mono text-accent">{s.unit.propertyCode}</span> — {s.unit.address}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-muted font-medium">{agentLabel(s.vendedorAgent)}</td>
-                  <td className="px-4 py-3 text-muted font-medium">{agentLabel(s.captadorAgent)}</td>
-                  <td className="px-4 py-3 text-right font-bold text-foreground">
+                  <td className="text-muted">{agentLabel(s.vendedorAgent)}</td>
+                  <td className="text-muted">{agentLabel(s.captadorAgent)}</td>
+                  <td className="text-right font-bold text-foreground whitespace-nowrap">
                     {s.currency} {fmtMoney(Number(s.commissionAmount))}
                   </td>
                 </tr>
@@ -126,6 +141,8 @@ export default async function VentasPage({ searchParams }: PageProps) {
           </table>
         }
       />
+
+      <PaginationBar page={page} totalPages={totalPages} total={total} params={{ q }} />
     </div>
   );
 }

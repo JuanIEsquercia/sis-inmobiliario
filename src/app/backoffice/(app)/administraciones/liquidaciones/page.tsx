@@ -70,6 +70,7 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
   const deudas = await withRetry(() =>
     deudasAnterioresDe(prisma, [...new Set(payments.map((p) => p.contractId))], { periodYear: year, periodMonth: month })
   );
+  const sharedConceptListId = "liquidaciones-conceptos-catalogo";
 
   // La búsqueda se conserva al moverse de mes.
   function periodHref(m: number, y: number, conBusqueda = true) {
@@ -128,7 +129,7 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
             periodLabel={`${monthNames[p.periodMonth - 1]} ${p.periodYear}`}
             currency={p.currency}
             managementFeePercent={Number(p.contract.managementFeePercent ?? 0)}
-            conceptSuggestions={conceptSuggestions}
+            conceptListId={sharedConceptListId}
             items={p.items.map((i) => ({
               id: i.id,
               name: i.concept.name,
@@ -269,6 +270,13 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
 
   return (
     <div className="space-y-6">
+      {canEdit && conceptSuggestions.length > 0 && (
+        <datalist id={sharedConceptListId}>
+          {conceptSuggestions.map((name) => (
+            <option key={name} value={name} />
+          ))}
+        </datalist>
+      )}
       <div>
         <SeccionTabs ruta="/backoffice/administraciones/liquidaciones" />
         <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">Liquidaciones</h1>
@@ -424,11 +432,11 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
                 <th>Código</th>
                 <th>Unidad</th>
                 <th>Propietario</th>
-                <th>Total</th>
-                <th>Comisión</th>
-                <th>Neto propietario</th>
+                <th className="text-right">Total</th>
+                <th className="text-right">Comisión</th>
+                <th className="text-right">Neto propietario</th>
                 <th>Estado</th>
-                <th>Saldo</th>
+                <th className="text-right">Saldo</th>
                 {canEdit && <th>Acciones</th>}
               </tr>
             </thead>
@@ -457,7 +465,7 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
                       <span className="block text-[11px] text-muted">Inq.: {clientLabel(p.contract.tenant)}</span>
                     </td>
                     <td className="text-muted">{clientLabel(p.contract.owner)}</td>
-                    <td className="whitespace-nowrap">
+                    <td className="text-right whitespace-nowrap">
                       <Link
                         href={hrefLiquidacion(p)}
                         title="Abrir la liquidación"
@@ -466,14 +474,14 @@ export default async function LiquidacionesPage({ searchParams }: PageProps) {
                         {p.currency} {fmtMoney(total)}
                       </Link>
                     </td>
-                    <td className="text-muted whitespace-nowrap">
+                    <td className="text-right text-muted whitespace-nowrap">
                       {p.currency} {fmtMoney(managementFee)}
                     </td>
-                    <td className="text-foreground whitespace-nowrap">
+                    <td className="text-right text-foreground font-medium whitespace-nowrap">
                       {p.currency} {fmtMoney(netForOwner)}
                     </td>
                     <td>{renderStatusBadge(p.status)}</td>
-                    <td className="text-muted whitespace-nowrap">
+                    <td className="text-right text-muted whitespace-nowrap">
                       {p.status === "PARCIAL" ? `${p.currency} ${fmtMoney(saldo)}` : "—"}
                     </td>
                     {canEdit && <td>{renderAcciones(p, total, managementFee, saldo, settlement)}</td>}

@@ -7,8 +7,8 @@ interface ResponsiveDataGridProps {
   isEmpty?: boolean;
   /**
    * Corte a partir del cual se muestra la tabla de escritorio.
-   * Por defecto "lg" (1024px) para que en tablets verticales (768px–1023px)
-   * tampoco se aplasten tablas con muchas columnas y se vean en grilla de 2 tarjetas.
+   * Por defecto "lg" (1024px) para tablas de hasta 6 columnas, y "xl" (1280px)
+   * para tablas anchas (considerando los 240px del Sidebar fijo desde lg).
    */
   breakpoint?: "md" | "lg" | "xl";
 }
@@ -50,8 +50,8 @@ export function ResponsiveDataGrid({
       {/* Vista Móvil / Tablet: Tarjetas Adaptativas */}
       <div className={bp.cards}>{mobileCards}</div>
 
-      {/* Vista Desktop: Tabla de Datos */}
-      <div className={`${bp.table} overflow-x-auto rounded-2xl border border-border/60 bg-surface shadow-sm`}>
+      {/* Vista Desktop: Tabla de Datos con contenedor scrolleable limpio */}
+      <div className={`${bp.table} max-w-full overflow-x-auto rounded-2xl border border-border/60 bg-surface shadow-sm`}>
         {table}
       </div>
     </>

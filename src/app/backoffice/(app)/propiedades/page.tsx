@@ -7,6 +7,7 @@ import { SearchField } from "@/components/backoffice/SearchField";
 import { EstadoPropiedadBadge } from "@/components/backoffice/EstadoPropiedadBadge";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
+import { PaginationBar } from "@/components/backoffice/PaginationBar";
 
 interface PageProps {
   searchParams: Promise<{ q?: string; estado?: string; operacion?: string; origen?: string; publicada?: string; page?: string }>;
@@ -18,12 +19,6 @@ export default async function PropiedadesPage({ searchParams }: PageProps) {
   const page = Number(sp.page) || 1;
   const { items, total, totalPages } = await getPropiedades({ ...sp, page });
   const canEditar = profile.permissions.includes("propiedades.editar");
-
-  const params = (p: number) => {
-    const u = new URLSearchParams(Object.entries(sp).filter(([k, v]) => k !== "page" && v) as [string, string][]);
-    u.set("page", String(p));
-    return `?${u.toString()}`;
-  };
 
   return (
     <div className="space-y-6">
@@ -183,7 +178,7 @@ export default async function PropiedadesPage({ searchParams }: PageProps) {
                   <th>Código</th>
                   <th>Propiedad</th>
                   <th>Operación</th>
-                  <th>Precio</th>
+                  <th className="text-right">Precio</th>
                   <th>Estado</th>
                   <th>Captador</th>
                   <th>Sitio</th>
@@ -213,7 +208,7 @@ export default async function PropiedadesPage({ searchParams }: PageProps) {
                       </Link>
                     </td>
                     <td className="text-muted">{operationLabel(p.operationType)}</td>
-                    <td className="whitespace-nowrap font-medium text-foreground">
+                    <td className="text-right whitespace-nowrap font-semibold text-foreground">
                       {formatPrice({ ...p, hidePrice: false })}
                       {p.hidePrice && <span className="ml-1 text-[10px] uppercase text-muted">(oculto)</span>}
                     </td>
@@ -234,25 +229,7 @@ export default async function PropiedadesPage({ searchParams }: PageProps) {
         />
       </div>
 
-      {totalPages > 1 && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/60 bg-surface px-4 py-3 text-sm shadow-xs">
-          {page > 1 ? (
-            <Link href={params(page - 1)} className="rounded-lg border border-border/60 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-background transition-colors">
-              ← Anterior
-            </Link>
-          ) : (
-            <span className="text-xs text-muted/50">← Anterior</span>
-          )}
-          <span className="text-xs font-medium text-muted">Página {page} de {totalPages}</span>
-          {page < totalPages ? (
-            <Link href={params(page + 1)} className="rounded-lg border border-border/60 px-3 py-1.5 text-xs font-semibold text-accent hover:bg-background transition-colors">
-              Siguiente →
-            </Link>
-          ) : (
-            <span className="text-xs text-muted/50">Siguiente →</span>
-          )}
-        </div>
-      )}
+      <PaginationBar page={page} totalPages={totalPages} total={total} params={sp} />
     </div>
   );
 }

@@ -35,14 +35,18 @@ const visitaListaSelect = {
 
 export type VisitaLista = Prisma.VisitGetPayload<{ select: typeof visitaListaSelect }>;
 
+const VISITAS_PAGE_SIZE = 50;
+
 export interface FiltrosVisitas {
   vista?: string; // "hoy" | "abiertas" | "todas"
   vendedor?: string;
   codigo?: string;
   estado?: string;
+  page?: number;
 }
 
 export async function getVisitas(filtros: FiltrosVisitas, alcance: Prisma.VisitWhereInput) {
+  const safePage = Math.max(1, filtros.page ?? 1);
   const and: Prisma.VisitWhereInput[] = [alcance];
   const vista = filtros.vista ?? "hoy";
   if (vista === "hoy") and.push({ date: diaComoFecha(diaArgentina()) });
@@ -61,14 +65,26 @@ export async function getVisitas(filtros: FiltrosVisitas, alcance: Prisma.VisitW
   if (filtros.codigo?.trim()) and.push({ listing: { code: filtros.codigo.trim() } });
   if (filtros.estado) and.push({ status: filtros.estado as VisitStatus });
 
-  return withRetry(() =>
-    prisma.visit.findMany({
-      where: { AND: and },
-      select: visitaListaSelect,
-      orderBy: vista === "todas" ? [{ startsAt: "desc" }] : [{ startsAt: "asc" }],
-      take: 200,
-    })
+  const where: Prisma.VisitWhereInput = { AND: and };
+
+  const [items, total] = await withRetry(() =>
+    Promise.all([
+      prisma.visit.findMany({
+        where,
+        select: visitaListaSelect,
+        orderBy: vista === "todas" ? [{ startsAt: "desc" }] : [{ startsAt: "asc" }],
+        skip: (safePage - 1) * VISITAS_PAGE_SIZE,
+        take: VISITAS_PAGE_SIZE,
+      }),
+      prisma.visit.count({ where }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / VISITAS_PAGE_SIZE)),
+  };
 }
 
 export async function getVisitaById(id: number) {

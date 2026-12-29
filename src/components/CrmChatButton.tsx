@@ -43,9 +43,10 @@ import { useMediaQuery } from "@/lib/use-media-query";
 // contenido real.
 const KOMMO_SNIPPET = `(function(a,m,o,c,r,m){a[m]={id:"1080599",hash:"fe08d058db29ea337b276d5e9f0c741db66669f73aaea228414f6cf95c7e750d",locale:"es",setMeta:function(p){this.params=(this.params||[]).concat([p])}};a[o]=a[o]||function(){(a[o].q=a[o].q||[]).push(arguments)};var d=a.document,s=d.createElement('script');s.async=true;s.id=m+'_script';s.src='https://gso.kommo.com/js/button.js';d.head&&d.head.appendChild(s)}(window,0,'crmPlugin',0,0,'crm_plugin'));`;
 
-// 768px es el `md` de Tailwind, el mismo corte que usa el resto del
-// sitio para separar celular de escritorio.
-const DESDE_ESCRITORIO = "(min-width: 768px)";
+// 1024px es el `lg` de Tailwind: por debajo (celular y tablet vertical)
+// las fichas muestran la barra fija inferior de WhatsApp (`lg:hidden`),
+// así que cargar Kommo recién en `lg` evita que se pisen y ahorra el script.
+const DESDE_ESCRITORIO = "(min-width: 1024px)";
 
 export function CrmChatButton() {
   // En el servidor da false, así que el HTML sale sin el script y recién

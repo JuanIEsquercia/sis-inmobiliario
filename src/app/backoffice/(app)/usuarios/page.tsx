@@ -7,6 +7,7 @@ import { withRetry } from "@/lib/db-retry";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
 import { toggleUserActive } from "./actions";
 
 export default async function UsuariosPage() {
@@ -73,105 +74,124 @@ export default async function UsuariosPage() {
         />
       </div>
 
-      {/* Grid Adaptativo (Tarjetas Móviles + Tabla Desktop) */}
+      {/* Grid Adaptativo */}
       <ResponsiveDataGrid
         isEmpty={profiles.length === 0}
         emptyMessage="No hay usuarios registrados."
+        breakpoint="lg"
         mobileCards={
           <>
             {profiles.map((p) => {
               const fullName = [p.firstName, p.lastName].filter(Boolean).join(" ");
+              const statusBadge = (
+                <span
+                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    p.isActive
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                      : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
+                  }`}
+                >
+                  {p.isActive ? "Activo" : "Inactivo"}
+                </span>
+              );
+
               return (
-                <div key={p.id} className="rounded-2xl border border-border/60 bg-surface p-4 shadow-sm space-y-3">
-                  <div className="flex items-center justify-between gap-3 border-b border-border/40 pb-3">
-                    <div>
+                <div
+                  key={p.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
                       <Link
                         href={`/backoffice/usuarios/${p.id}`}
-                        className="font-bold text-foreground hover:text-accent transition-colors text-base"
+                        className="text-sm font-bold text-foreground hover:text-accent leading-snug"
                       >
                         @{p.username}
                       </Link>
-                      {fullName && <p className="text-xs text-muted font-medium mt-0.5">{fullName}</p>}
+                      {statusBadge}
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <span className="rounded-full border border-border bg-background px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-muted">
-                        {p.role === "ADMIN" ? "Admin" : "Agente"}
-                      </span>
-                      <span
-                        className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                          p.isActive
-                            ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                            : "bg-rose-500/10 text-rose-600 dark:text-rose-400 border-rose-500/20"
-                        }`}
-                      >
-                        {p.isActive ? "Activo" : "Inactivo"}
-                      </span>
-                    </div>
+                    <p className="text-xs text-muted truncate">
+                      {p.role === "ADMIN" ? "Administrador" : "Agente"}
+                      {fullName ? ` · ${fullName}` : ""}
+                    </p>
                   </div>
 
-                  <div className="bg-background/50 p-2.5 rounded-xl border border-border/40 text-xs">
-                    <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Email</span>
-                    <span className="font-medium text-foreground">{p.email}</span>
-                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-3">
+                    <span className="text-xs text-muted truncate">{p.email}</span>
+                    <MobileDetailModal
+                      title={`@${p.username}`}
+                      subtitle={fullName || undefined}
+                      badge={statusBadge}
+                      triggerLabel="Detalle"
+                    >
+                      <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                        <DetailRow label="Nombre" value={fullName || "—"} />
+                        <DetailRow label="Email" value={p.email} />
+                        <DetailRow label="Rol" value={p.role === "ADMIN" ? "Administrador" : "Agente"} />
+                        <DetailRow label="Estado" value={p.isActive ? "Activo" : "Inactivo"} highlight />
+                      </div>
 
-                  {canManage && p.isActive && (
-                    <div className="pt-1">
-                      <ConfirmDeleteButton
-                        action={toggleUserActive.bind(null, p.id, false)}
-                        triggerLabel="Desactivar Usuario"
-                        triggerClassName="flex h-10 w-full items-center justify-center rounded-xl border border-border/60 bg-surface text-xs font-bold text-muted hover:text-foreground hover:bg-background cursor-pointer"
-                        title={`¿Desactivar a ${p.firstName ?? p.username}?`}
-                        description="No va a poder entrar al sistema y deja de aparecer en el equipo del sitio. Se puede volver a activar cuando quieras."
-                        confirmLabel="Sí, desactivar"
-                        mensajeExito="Usuario desactivado"
-                      />
-                    </div>
-                  )}
-                  {canManage && !p.isActive && (
-                    <ActionForm mensajeExito="Usuario actualizado" action={toggleUserActive.bind(null, p.id, true)} className="pt-1">
-                      <button
-                        type="submit"
-                        className={`flex h-10 w-full items-center justify-center rounded-xl border text-xs font-bold transition-colors cursor-pointer ${
-                          p.isActive
-                            ? "border-border/60 bg-surface text-muted hover:text-foreground hover:bg-background"
-                            : "border-emerald-500/30 bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20"
-                        }`}
+                      {canManage && p.isActive && (
+                        <ConfirmDeleteButton
+                          action={toggleUserActive.bind(null, p.id, false)}
+                          triggerLabel="Desactivar Usuario"
+                          triggerClassName="flex h-10 w-full items-center justify-center rounded-xl border border-border/60 bg-surface text-xs font-bold text-muted hover:text-foreground hover:bg-background cursor-pointer"
+                          title={`¿Desactivar a ${p.firstName ?? p.username}?`}
+                          description="No va a poder entrar al sistema y deja de aparecer en el equipo del sitio. Se puede volver a activar cuando quieras."
+                          confirmLabel="Sí, desactivar"
+                          mensajeExito="Usuario desactivado"
+                        />
+                      )}
+                      {canManage && !p.isActive && (
+                        <ActionForm mensajeExito="Usuario actualizado" action={toggleUserActive.bind(null, p.id, true)}>
+                          <button
+                            type="submit"
+                            className="flex h-10 w-full items-center justify-center rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-xs font-bold text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/20 transition-colors cursor-pointer"
+                          >
+                            Activar Usuario
+                          </button>
+                        </ActionForm>
+                      )}
+
+                      <Link
+                        href={`/backoffice/usuarios/${p.id}`}
+                        className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
                       >
-                        {p.isActive ? "Desactivar Usuario" : "Activar Usuario"}
-                      </button>
-                    </ActionForm>
-                  )}
+                        Editar permisos y perfil
+                      </Link>
+                    </MobileDetailModal>
+                  </div>
                 </div>
               );
             })}
           </>
         }
         table={
-          <table className="w-full text-sm">
+          <table className="bo-table">
             <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                <th className="px-4 py-3">Usuario</th>
-                <th className="px-4 py-3">Nombre</th>
-                <th className="px-4 py-3">Email</th>
-                <th className="px-4 py-3">Rol</th>
-                <th className="px-4 py-3">Estado</th>
-                <th className="px-4 py-3 text-right">Acciones</th>
+              <tr>
+                <th>Usuario</th>
+                <th>Nombre</th>
+                <th>Email</th>
+                <th>Rol</th>
+                <th>Estado</th>
+                {canManage && <th className="text-right">Acciones</th>}
               </tr>
             </thead>
             <tbody>
               {profiles.map((p) => (
-                <tr key={p.id} className="border-b border-border last:border-0 hover:bg-surface">
-                  <td className="px-4 py-3">
-                    <Link href={`/backoffice/usuarios/${p.id}`} className="font-semibold text-foreground hover:underline">
+                <tr key={p.id}>
+                  <td>
+                    <Link href={`/backoffice/usuarios/${p.id}`} className="font-semibold text-foreground hover:text-accent hover:underline">
                       @{p.username}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-muted">
+                  <td className="text-muted">
                     {[p.firstName, p.lastName].filter(Boolean).join(" ") || "—"}
                   </td>
-                  <td className="px-4 py-3 text-muted">{p.email}</td>
-                  <td className="px-4 py-3 text-foreground font-medium">{p.role === "ADMIN" ? "Admin" : "Agente"}</td>
-                  <td className="px-4 py-3">
+                  <td className="text-muted">{p.email}</td>
+                  <td className="text-foreground font-medium">{p.role === "ADMIN" ? "Admin" : "Agente"}</td>
+                  <td>
                     <span
                       className={`inline-flex rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
                         p.isActive
@@ -182,25 +202,26 @@ export default async function UsuariosPage() {
                       {p.isActive ? "Activo" : "Inactivo"}
                     </span>
                   </td>
-                  <td className="px-4 py-3 text-right">
-                    {canManage && p.isActive && (
-                      <ConfirmDeleteButton
-                        action={toggleUserActive.bind(null, p.id, false)}
-                        triggerLabel="Desactivar"
-                        title={`¿Desactivar a ${p.firstName ?? p.username}?`}
-                        description="No va a poder entrar al sistema y deja de aparecer en el equipo del sitio. Se puede volver a activar cuando quieras."
-                        confirmLabel="Sí, desactivar"
-                        mensajeExito="Usuario desactivado"
-                      />
-                    )}
-                    {canManage && !p.isActive && (
-                      <ActionForm mensajeExito="Usuario actualizado" action={toggleUserActive.bind(null, p.id, true)}>
-                        <button type="submit" className="rounded-lg border border-border px-3 py-1 text-xs font-medium hover:bg-surface cursor-pointer">
-                          {p.isActive ? "Desactivar" : "Activar"}
-                        </button>
-                      </ActionForm>
-                    )}
-                  </td>
+                  {canManage && (
+                    <td className="text-right">
+                      {p.isActive ? (
+                        <ConfirmDeleteButton
+                          action={toggleUserActive.bind(null, p.id, false)}
+                          triggerLabel="Desactivar"
+                          title={`¿Desactivar a ${p.firstName ?? p.username}?`}
+                          description="No va a poder entrar al sistema y deja de aparecer en el equipo del sitio. Se puede volver a activar cuando quieras."
+                          confirmLabel="Sí, desactivar"
+                          mensajeExito="Usuario desactivado"
+                        />
+                      ) : (
+                        <ActionForm mensajeExito="Usuario actualizado" action={toggleUserActive.bind(null, p.id, true)}>
+                          <button type="submit" className="rounded-lg border border-border px-3 py-1 text-xs font-medium hover:bg-surface cursor-pointer">
+                            Activar
+                          </button>
+                        </ActionForm>
+                      )}
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

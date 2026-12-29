@@ -1,11 +1,13 @@
 import Link from "next/link";
 import { ActionForm } from "@/components/backoffice/ActionForm";
-import { getPedidos, tomadoLabel, creadoPorLabel } from "@/lib/pedidos";
+import { getPedidos, tomadoLabel, creadoPorLabel, esTomable } from "@/lib/pedidos";
 import { PedidoEstadoBadge } from "@/components/backoffice/PedidoEstadoBadge";
 import { requirePermission } from "@/lib/auth";
 import { tomarPedido, soltarPedido } from "./actions";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
+import { PaginationBar } from "@/components/backoffice/PaginationBar";
 import type { PedidoEstado } from "@/generated/prisma/client";
 
 const estados: { value: PedidoEstado | undefined; label: string }[] = [
@@ -17,23 +19,16 @@ const estados: { value: PedidoEstado | undefined; label: string }[] = [
 ];
 
 interface PageProps {
-  searchParams: Promise<{ estado?: string }>;
+  searchParams: Promise<{ estado?: string; page?: string }>;
 }
 
 export default async function PedidosPage({ searchParams }: PageProps) {
   const profile = await requirePermission("pedidos.ver");
   const sp = await searchParams;
   const estadoFiltro = sp.estado as PedidoEstado | undefined;
-  const pedidos = await getPedidos(estadoFiltro);
+  const page = Number(sp.page) || 1;
+  const { items: pedidos, total, totalPages, totalAbiertos, libresParaTomar } = await getPedidos(estadoFiltro, page);
   const canTomar = profile.permissions.includes("pedidos.estado");
-
-  // Métricas
-  // Solo un pedido abierto o en búsqueda se puede tomar: uno conseguido o
-  // descartado ya no está disponible aunque no tenga agente (auditoría
-  // ERP-04; antes contaba y ofrecía "Tomar" también en esos).
-  const esTomable = (p: { estado: string }) => p.estado === "ABIERTO" || p.estado === "EN_BUSQUEDA";
-  const totalAbiertos = pedidos.filter(esTomable).length;
-  const libresParaTomar = pedidos.filter((p) => esTomable(p) && !p.tomadoPorId).length;
 
   return (
     <div className="space-y-6">
@@ -57,7 +52,7 @@ export default async function PedidosPage({ searchParams }: PageProps) {
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiStatCard
           title="Total Pedidos"
-          value={pedidos.length}
+          value={total}
           subtitle={estadoFiltro ? `Filtro: ${estadoFiltro}` : "Registrados en el sistema"}
           icon={
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -89,8 +84,8 @@ export default async function PedidosPage({ searchParams }: PageProps) {
         />
       </div>
 
-      {/* Filtros por Estado */}
-      <div className="flex flex-wrap gap-2 text-xs font-bold uppercase tracking-wider overflow-x-auto pb-1 no-scrollbar">
+      {/* Filtros por Estado (scroll horizontal limpio en móvil) */}
+      <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider overflow-x-auto pb-1 no-scrollbar">
         {estados.map((e) => (
           <Link
             key={e.label}
@@ -106,84 +101,101 @@ export default async function PedidosPage({ searchParams }: PageProps) {
         ))}
       </div>
 
-      {/* Grid Adaptativo (Tarjetas Móviles + Tabla Desktop) */}
+      {/* Grid Adaptativo */}
       <ResponsiveDataGrid
         isEmpty={pedidos.length === 0}
         emptyMessage="No hay pedidos registrados para esta categoría."
+        breakpoint="lg"
         mobileCards={
           <>
             {pedidos.map((p) => {
               const isMine = p.tomadoPorId === profile.id;
               const isTaken = Boolean(p.tomadoPorId);
               const agenteTomador = tomadoLabel(p.tomadoPor);
+              const buscaText = `${p.operationType}${p.propertyType ? ` · ${p.propertyType}` : ""}`;
 
               return (
-                <div key={p.id} className="rounded-2xl border border-border/60 bg-surface p-4 shadow-sm space-y-3">
-                  <div className="flex items-start justify-between gap-3 border-b border-border/40 pb-3">
-                    <div>
+                <div
+                  key={p.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
                       <Link
                         href={`/backoffice/pedidos/${p.id}`}
-                        className="font-bold text-foreground hover:text-accent transition-colors text-base"
+                        className="text-sm font-bold text-foreground hover:text-accent leading-snug"
                       >
                         {p.clienteNombre}
                       </Link>
-                      <p className="text-xs font-semibold text-accent mt-0.5">
-                        {p.operationType} {p.propertyType ? `· ${p.propertyType}` : ""}
-                      </p>
+                      <PedidoEstadoBadge estado={p.estado} />
                     </div>
-                    <PedidoEstadoBadge estado={p.estado} />
+                    <p className="text-xs font-semibold text-accent">
+                      {buscaText}
+                      {p.zona ? <span className="font-normal text-muted"> · {p.zona}</span> : null}
+                    </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                      <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Zona</span>
-                      <span className="font-semibold text-foreground">{p.zona ?? "—"}</span>
-                    </div>
-                    <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                      <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Cargado Por</span>
-                      <span className="font-semibold text-foreground">{creadoPorLabel(p.creadoPor)}</span>
-                    </div>
-                  </div>
+                  <div className="flex items-center justify-between gap-2 border-t border-border/40 pt-3">
+                    <span className={`text-xs truncate ${agenteTomador ? "font-medium text-foreground/85" : "italic text-muted"}`}>
+                      {agenteTomador ? `Tomado: ${agenteTomador}` : "Libre"}
+                    </span>
 
-                  <div className="flex items-center justify-between bg-background/50 p-3 rounded-xl border border-border/40 text-xs">
-                    <div>
-                      <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Tomado Por</span>
-                      <span className={`font-semibold ${agenteTomador ? "text-foreground" : "text-muted/60 italic"}`}>
-                        {agenteTomador ?? "Libre (Sin asignar)"}
-                      </span>
-                    </div>
-                    {canTomar && (
-                      <div>
-                        {isMine ? (
-                          <ActionForm mensajeExito="Pedido liberado" action={soltarPedido.bind(null, p.id)}>
-                            <button
-                              type="submit"
-                              className="h-9 px-4 rounded-xl border border-border bg-surface text-xs font-bold text-foreground hover:bg-background cursor-pointer shadow-xs"
-                            >
-                              Soltar
-                            </button>
-                          </ActionForm>
-                        ) : !isTaken && esTomable(p) ? (
-                          <ActionForm mensajeExito="Pedido tomado" action={tomarPedido.bind(null, p.id)}>
-                            <button
-                              type="submit"
-                              className="h-9 px-4 rounded-xl bg-accent text-xs font-bold text-accent-foreground hover:bg-accent-strong cursor-pointer shadow-xs"
-                            >
-                              Tomar Pedido
-                            </button>
-                          </ActionForm>
-                        ) : null}
-                      </div>
-                    )}
-                  </div>
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {canTomar && !isTaken && esTomable(p) && (
+                        <ActionForm mensajeExito="Pedido tomado" action={tomarPedido.bind(null, p.id)}>
+                          <button
+                            type="submit"
+                            className="rounded-xl bg-accent px-3 py-1.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong cursor-pointer"
+                          >
+                            Tomar
+                          </button>
+                        </ActionForm>
+                      )}
+                      <MobileDetailModal
+                        title={p.clienteNombre}
+                        subtitle={buscaText}
+                        badge={<PedidoEstadoBadge estado={p.estado} />}
+                        triggerLabel="Detalle"
+                      >
+                        <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                          <DetailRow label="Busca" value={buscaText} highlight />
+                          <DetailRow label="Zona" value={p.zona ?? "—"} />
+                          <DetailRow label="Cargado por" value={creadoPorLabel(p.creadoPor)} />
+                          <DetailRow label="Tomado por" value={agenteTomador ?? "Libre (sin asignar)"} />
+                        </div>
 
-                  <div className="pt-1">
-                    <Link
-                      href={`/backoffice/pedidos/${p.id}`}
-                      className="flex h-10 w-full items-center justify-center rounded-xl bg-surface border border-border text-xs font-semibold text-foreground hover:bg-background transition-colors"
-                    >
-                      Ver Detalle Completo
-                    </Link>
+                        {canTomar && (isMine || (!isTaken && esTomable(p))) && (
+                          <div className="rounded-xl border border-border/50 bg-background/30 p-3.5">
+                            {isMine ? (
+                              <ActionForm mensajeExito="Pedido liberado" action={soltarPedido.bind(null, p.id)}>
+                                <button
+                                  type="submit"
+                                  className="w-full rounded-xl border border-border bg-surface py-2 text-xs font-bold text-foreground hover:bg-background cursor-pointer"
+                                >
+                                  Soltar pedido
+                                </button>
+                              </ActionForm>
+                            ) : (
+                              <ActionForm mensajeExito="Pedido tomado" action={tomarPedido.bind(null, p.id)}>
+                                <button
+                                  type="submit"
+                                  className="w-full rounded-xl bg-accent py-2 text-xs font-bold text-accent-foreground hover:bg-accent-strong cursor-pointer"
+                                >
+                                  Tomar pedido
+                                </button>
+                              </ActionForm>
+                            )}
+                          </div>
+                        )}
+
+                        <Link
+                          href={`/backoffice/pedidos/${p.id}`}
+                          className="flex w-full items-center justify-center rounded-xl border border-border bg-surface px-4 py-2.5 text-xs font-bold text-foreground hover:bg-background transition-colors"
+                        >
+                          Abrir ficha del pedido
+                        </Link>
+                      </MobileDetailModal>
+                    </div>
                   </div>
                 </div>
               );
@@ -191,38 +203,35 @@ export default async function PedidosPage({ searchParams }: PageProps) {
           </>
         }
         table={
-          <table className="w-full text-left text-sm border-collapse">
+          <table className="bo-table">
             <thead>
-              <tr className="border-b border-border/50 bg-background/30 text-[10px] font-bold uppercase tracking-widest text-muted/80">
-                <th className="px-5 py-4">Cliente</th>
-                <th className="px-5 py-4">Busca</th>
-                <th className="px-5 py-4">Zona</th>
-                <th className="px-5 py-4">Cargado por</th>
-                <th className="px-5 py-4">Tomado por</th>
-                <th className="px-5 py-4">Estado</th>
+              <tr>
+                <th>Cliente</th>
+                <th>Busca</th>
+                <th>Zona</th>
+                <th>Cargado por</th>
+                <th>Tomado por</th>
+                <th>Estado</th>
               </tr>
             </thead>
             <tbody>
               {pedidos.map((p) => (
-                <tr
-                  key={p.id}
-                  className="border-b border-border/30 last:border-0 hover:bg-background/40 transition-colors duration-150"
-                >
-                  <td className="px-5 py-4">
+                <tr key={p.id}>
+                  <td>
                     <Link
                       href={`/backoffice/pedidos/${p.id}`}
-                      className="font-semibold text-foreground hover:text-accent transition-colors"
+                      className="font-semibold text-foreground hover:text-accent hover:underline"
                     >
                       {p.clienteNombre}
                     </Link>
                   </td>
-                  <td className="px-5 py-4 text-muted">
+                  <td className="text-muted">
                     <span className="font-medium text-foreground">{p.operationType}</span>
                     {p.propertyType ? ` · ${p.propertyType}` : ""}
                   </td>
-                  <td className="px-5 py-4 text-muted font-medium">{p.zona ?? "—"}</td>
-                  <td className="px-5 py-4 text-muted/80 font-medium">{creadoPorLabel(p.creadoPor)}</td>
-                  <td className="px-5 py-4">
+                  <td className="text-muted">{p.zona ?? "—"}</td>
+                  <td className="text-muted">{creadoPorLabel(p.creadoPor)}</td>
+                  <td>
                     <div className="flex items-center gap-2">
                       {tomadoLabel(p.tomadoPor) ? (
                         <span className="font-semibold text-foreground">{tomadoLabel(p.tomadoPor)}</span>
@@ -251,7 +260,7 @@ export default async function PedidosPage({ searchParams }: PageProps) {
                         ) : null)}
                     </div>
                   </td>
-                  <td className="px-5 py-4">
+                  <td>
                     <PedidoEstadoBadge estado={p.estado} />
                   </td>
                 </tr>
@@ -260,6 +269,8 @@ export default async function PedidosPage({ searchParams }: PageProps) {
           </table>
         }
       />
+
+      <PaginationBar page={page} totalPages={totalPages} total={total} params={{ estado: sp.estado }} />
     </div>
   );
 }

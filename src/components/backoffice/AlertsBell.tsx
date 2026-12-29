@@ -94,7 +94,7 @@ export function AlertsBell({ alerts, canAdmin, canCaja, llaves = null }: AlertsB
       </button>
 
       {open && (
-        <div className="absolute right-0 z-50 mt-2 w-72 max-w-[calc(100vw-1.5rem)] rounded-2xl border border-border/60 bg-surface shadow-premium overflow-hidden">
+        <div className="fixed inset-x-3 top-14 z-50 sm:absolute sm:inset-x-auto sm:right-0 sm:top-auto sm:mt-2 sm:w-80 rounded-2xl border border-border/60 bg-surface shadow-premium overflow-hidden animate-fadeIn">
           <div className="border-b border-border/50 px-4 py-3">
             <p className="text-xs font-bold uppercase tracking-wider text-foreground">Alertas</p>
           </div>

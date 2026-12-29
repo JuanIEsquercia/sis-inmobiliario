@@ -109,12 +109,12 @@ export function GlobalSearch() {
         </kbd>
       </button>
 
-      {/* Modal Diálogo de Búsqueda Global */}
+      {/* Modal Diálogo de Búsqueda Global (anclado arriba en móvil para convivir con el teclado virtual) */}
       <dialog
         ref={dialogRef}
-        className="fixed inset-0 m-auto z-50 w-[calc(100%-2rem)] max-w-2xl rounded-3xl border border-border/70 bg-surface/95 p-0 text-foreground shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm animate-fadeIn"
+        className="fixed inset-0 m-auto z-50 w-[calc(100%-2rem)] max-w-2xl rounded-3xl border border-border/70 bg-surface/95 p-0 text-foreground shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm animate-fadeIn max-sm:!inset-x-2.5 max-sm:!top-3 max-sm:!bottom-auto max-sm:!m-0 max-sm:!w-[calc(100%-1.25rem)] max-sm:!max-h-[76dvh] max-sm:!rounded-2xl"
       >
-        <div className="flex items-center gap-3 border-b border-border/50 px-6 py-4.5">
+        <div className="flex items-center gap-2.5 sm:gap-3 border-b border-border/50 px-4 sm:px-6 py-3.5 sm:py-4.5">
           <svg className="h-5 w-5 flex-none text-accent" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.6">
             <circle cx="11" cy="11" r="8" />
             <path strokeLinecap="round" d="m21 21-4.3-4.3" />
@@ -201,8 +201,8 @@ export function GlobalSearch() {
           ))}
         </div>
 
-        {/* Footer con indicaciones de teclado */}
-        <div className="flex items-center justify-between border-t border-border/50 px-6 py-2.5 bg-background/40 rounded-b-3xl text-[11px] font-semibold text-muted/80">
+        {/* Footer con indicaciones de teclado (solo en pantallas con teclado físico) */}
+        <div className="hidden sm:flex items-center justify-between border-t border-border/50 px-6 py-2.5 bg-background/40 rounded-b-3xl text-[11px] font-semibold text-muted/80">
           <div className="flex items-center gap-3">
             <span><kbd className="rounded border border-border/60 bg-surface px-1 py-0.5 text-[10px]">↑↓</kbd> Navegar</span>
             <span><kbd className="rounded border border-border/60 bg-surface px-1 py-0.5 text-[10px]">↵</kbd> Seleccionar</span>

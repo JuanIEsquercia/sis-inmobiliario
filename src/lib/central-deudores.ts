@@ -78,13 +78,21 @@ export function evaluarCheck(check: {
 // en Postgres devuelve, por cada valor de `cuit`, el primer registro
 // según ese orden — es la forma estándar de Prisma para "el último de
 // cada grupo" sin escribir SQL a mano.
-export async function getLatestCreditChecksGrouped(take = 30): Promise<CreditCheckGrouped[]> {
-  const [latest, counts] = await Promise.all([
+const CREDIT_CHECKS_PAGE_SIZE = 50;
+
+export async function getLatestCreditChecksGrouped(page = 1): Promise<{
+  items: CreditCheckGrouped[];
+  total: number;
+  totalPages: number;
+  paraRevisar: number;
+  limpios: number;
+}> {
+  const safePage = Math.max(1, page);
+  const [allLatest, counts] = await Promise.all([
     withRetry(() =>
       prisma.creditCheck.findMany({
         distinct: ["cuit"],
         orderBy: { consultedAt: "desc" },
-        take,
         include: { consultedBy: consultedByLabelSelect },
       })
     ),
@@ -92,7 +100,18 @@ export async function getLatestCreditChecksGrouped(take = 30): Promise<CreditChe
   ]);
 
   const countByCuit = new Map(counts.map((c) => [c.cuit, c._count._all]));
-  return latest.map((c) => ({ ...c, ...evaluarCheck(c), totalConsultas: countByCuit.get(c.cuit) ?? 1 }));
+  const evaluated = allLatest.map((c) => ({ ...c, ...evaluarCheck(c), totalConsultas: countByCuit.get(c.cuit) ?? 1 }));
+  const paraRevisar = evaluated.filter((c) => c.revisar).length;
+  const total = evaluated.length;
+  const start = (safePage - 1) * CREDIT_CHECKS_PAGE_SIZE;
+
+  return {
+    items: evaluated.slice(start, start + CREDIT_CHECKS_PAGE_SIZE),
+    total,
+    totalPages: Math.max(1, Math.ceil(total / CREDIT_CHECKS_PAGE_SIZE)),
+    paraRevisar,
+    limpios: total - paraRevisar,
+  };
 }
 
 // El período más reciente del array `periodos` — la API no garantiza
