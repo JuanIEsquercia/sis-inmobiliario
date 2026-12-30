@@ -566,6 +566,9 @@ model Client {
   birthDate DateTime?
   email     String?
   phone     String?
+  // Domicilio del cliente (opcional, texto libre: calle, número, piso,
+  // localidad). No es la dirección de una propiedad: esa vive en Unit.
+  address   String?
 
   keysHeld          Listing[]           @relation("ListingKeyContact")
   listingsOwned     Listing[]           @relation("ListingOwner")

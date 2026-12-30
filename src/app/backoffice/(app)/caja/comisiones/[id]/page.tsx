@@ -5,13 +5,14 @@ import { conDesde, destinoVolver } from "@/lib/navegacion";
 import { ActionForm } from "@/components/backoffice/ActionForm";
 import { notFound } from "next/navigation";
 import { requirePermission, cajaOwnerId } from "@/lib/auth";
-import { getRentalCommissionById, getAgents, agentLabel } from "@/lib/caja";
+import { getRentalCommissionById, getAgents, agentLabel, getPagosAgentesDeComision } from "@/lib/caja";
 import { clientLabel } from "@/lib/alquileres";
 import { AlquilerCronogramaFields } from "@/components/backoffice/AlquilerCronogramaFields";
 import { AgentSelect } from "@/components/backoffice/AgentSelect";
+import { EditarMontoComision } from "@/components/backoffice/EditarMontoComision";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
-import { confirmarCobroComisionAlquiler, registrarCronogramaAlquiler, marcarCuotaPagada, actualizarAgentesComisionAlquiler } from "../../actions";
+import { confirmarCobroComisionAlquiler, registrarCronogramaAlquiler, marcarCuotaPagada, actualizarAgentesComisionAlquiler, actualizarMontoComisionAlquiler } from "../../actions";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
 const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
@@ -45,13 +46,17 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
   // La comisión y la lista de agentes no dependen una de otra: se piden
   // juntas en vez de esperar a tener la comisión para recién pedir los
   // agentes (un viaje a la base menos en fila).
-  const [commission, agents] = await Promise.all([
+  const [commission, agents, pagosAgentes] = await Promise.all([
     getRentalCommissionById(numericId, cajaOwnerId(profile)),
     canReasignar ? getAgents() : Promise.resolve([]),
+    canReasignar ? getPagosAgentesDeComision(numericId) : Promise.resolve([]),
   ]);
   if (!commission) notFound();
 
   const isRenewal = commission.origin === "RENOVACION";
+  // Con un cobro ya registrado en Caja el monto no se corrige desde acá
+  // (ver actualizarMontoComisionAlquiler).
+  const tieneCobro = !!commission.cashMovement || commission.installments.some((i) => i.status === "PAGADA");
   const totalCobrado = commission.installments
     .filter((i) => i.status === "PAGADA")
     .reduce((sum, i) => sum + Number(i.amount), 0);
@@ -316,6 +321,45 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
         </>
       )}
 
+      {canReasignar && (
+        <details className="mt-6 rounded-xl border border-dashed border-border p-4">
+          <summary className="cursor-pointer text-xs font-bold uppercase tracking-wider text-muted">
+            Corregir monto de la comisión
+          </summary>
+          {tieneCobro ? (
+            <p className="mt-2 text-[11px] leading-relaxed text-muted">
+              Esta comisión ya tiene un cobro registrado en Caja, así que el monto no se puede cambiar desde acá.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2 mb-3 text-[11px] leading-relaxed text-muted">
+                El reparto se recalcula con el mismo esquema con el que se cargó la comisión y con los agentes asignados
+                hoy. Lo que se le debe a cada agente se actualiza solo.
+              </p>
+              <EditarMontoComision
+                action={actualizarMontoComisionAlquiler.bind(null, commission.id)}
+                currency={commission.currency}
+                montoActual={Number(commission.amount)}
+                esquema={
+                  !isRenewal && commission.commissionScheme
+                    ? {
+                        reservaPercent: Number(commission.commissionScheme.reservaPercent),
+                        agenteFijoPercent: Number(commission.commissionScheme.agenteFijoPercent),
+                        vendedorPercent: Number(commission.commissionScheme.vendedorPercent),
+                        captadorPercent: Number(commission.commissionScheme.captadorPercent),
+                      }
+                    : null
+                }
+                vendedorPresente={!!commission.vendedorAgentId}
+                captadorPresente={!!commission.captadorAgentId}
+                pagos={pagosAgentes}
+                cuotasPendientes={commission.installments.filter((i) => i.status !== "PAGADA").length}
+              />
+            </>
+          )}
+        </details>
+      )}
+
       {/* Define quién ve esta comisión — ver actualizarAgentesComisionAlquiler. */}
       {canReasignar && (
         <details className="mt-6 rounded-xl border border-dashed border-border p-4">
@@ -323,7 +367,7 @@ export default async function ComisionAlquilerDetailPage({ params, searchParams 
             Corregir atribución de agentes
           </summary>
           <p className="mt-2 mb-3 text-[11px] leading-relaxed text-muted">
-            Define quién ve esta comisión: además de vos, la ven el vendedor y el captador asignados.
+            Define quién ve esta comisión: además de vos, la ven el vendedor y el captador asignados. El reparto se recalcula: un rol sin agente queda para la inmobiliaria.
           </p>
           <ActionForm
             mensajeExito="Agentes actualizados"

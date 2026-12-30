@@ -19,6 +19,7 @@ import { armarRendicion, filaDeRendicion, type LiquidacionParaRendir } from "../
 import { planFotosDesdeAdinco } from "../../src/lib/fotos-adinco";
 import * as IM from "../../src/lib/imputacion";
 import * as PC from "../../src/lib/periodo-caja";
+import { planAjustePagos, aCentavos } from "../../src/lib/ajuste-pagos-agentes";
 
 let n = 0;
 const t = (nombre: string, fn: () => void) => { fn(); n++; console.log("OK ", nombre); };
@@ -787,6 +788,37 @@ t("período: suma por mes y moneda", () => {
   const r = PC.sumarPor(items, (i) => PC.claveMes(i.d), (i) => i.c, (i) => i.m);
   assert.equal(r.get("2026-10")?.get("ARS"), 150);
   assert.equal(r.get("2026-11")?.get("USD"), 7);
+});
+
+t("ajuste de pagos: el caso de Bonaire (800.000 → 398.400)", () => {
+  const pagos = [
+    { id: 54, role: "AGENTE_FIJO", centavos: aCentavos("60000") },
+    { id: 53, role: "CAPTADOR", centavos: aCentavos("180000") },
+  ];
+  const plan = planAjustePagos(pagos, { VENDEDOR: 0, CAPTADOR: aCentavos("89640"), AGENTE_FIJO: aCentavos("29880") });
+  assert.deepEqual(plan.borrar, []);
+  assert.deepEqual(plan.actualizar, [
+    { id: 53, centavos: 8964000 },
+    { id: 54, centavos: 2988000 },
+  ]);
+});
+t("ajuste de pagos: borra el más nuevo y recorta el anterior", () => {
+  // Del más nuevo al más viejo: 30 + 50 = 80 pagado, tope 40.
+  const pagos = [
+    { id: 2, role: "VENDEDOR", centavos: 3000 },
+    { id: 1, role: "VENDEDOR", centavos: 5000 },
+  ];
+  const plan = planAjustePagos(pagos, { VENDEDOR: 4000 });
+  assert.deepEqual(plan.borrar, [2]);
+  assert.deepEqual(plan.actualizar, [{ id: 1, centavos: 4000 }]);
+});
+t("ajuste de pagos: si no hay de más, no toca nada", () => {
+  const plan = planAjustePagos([{ id: 1, role: "CAPTADOR", centavos: 1000 }], { CAPTADOR: 1000, VENDEDOR: 0 });
+  assert.deepEqual(plan, { borrar: [], actualizar: [] });
+});
+t("ajuste de pagos: centavos sin error de redondeo", () => {
+  assert.equal(aCentavos("0.29"), 29);
+  assert.equal(aCentavos(1234.56), 123456);
 });
 
 console.log(`\n${n} pruebas OK`);

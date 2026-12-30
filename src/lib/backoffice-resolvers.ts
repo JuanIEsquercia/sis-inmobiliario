@@ -45,6 +45,7 @@ export async function resolveClient(
       docId,
       phone: optionalStr(formData.get(`${prefix}.phone`)),
       email: optionalStr(formData.get(`${prefix}.email`)),
+      address: optionalStr(formData.get(`${prefix}.address`)),
       birthDate: birthDateRaw ? new Date(birthDateRaw) : null,
     },
   });
@@ -73,6 +74,7 @@ export async function resolveClientOptional(
     "docId",
     "phone",
     "email",
+    "address",
     "birthDate",
   ].some((field) => optionalStr(formData.get(`${prefix}.${field}`)) !== null);
 
