@@ -183,7 +183,7 @@ export default async function VentaDetailPage({ params, searchParams }: PageProp
             Corregir atribución de agentes
           </summary>
           <p className="mt-2 mb-3 text-[11px] leading-relaxed text-muted">
-            Define quién ve esta venta: además de vos, la ven el vendedor y el captador asignados.
+            Define quién ve esta venta: además de vos, la ven el vendedor y el captador asignados. El reparto se recalcula: un rol sin agente queda para la inmobiliaria.
           </p>
           <ActionForm mensajeExito="Agentes actualizados" action={actualizarAgentesVenta.bind(null, sale.id)} className="flex flex-wrap items-end gap-3">
             <AgentSelect
