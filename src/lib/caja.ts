@@ -486,6 +486,25 @@ export async function getRentalCommissionById(id: number, agentId: string | null
   );
 }
 
+// Lo pagado a cada agente por una comisión de alquiler, por rol — para
+// avisar al corregir el monto si a alguien le queda pagado de más.
+export async function getPagosAgentesDeComision(rentalCommissionId: number) {
+  const pagos = await withRetry(() =>
+    prisma.agentDebtPayment.findMany({
+      where: { sourceType: "RENTAL_COMMISSION", sourceId: rentalCommissionId },
+      select: { role: true, amount: true, agent: { select: { firstName: true, lastName: true, username: true } } },
+    })
+  );
+  const porRol = new Map<string, { role: "VENDEDOR" | "CAPTADOR" | "AGENTE_FIJO"; agente: string; pagado: number }>();
+  for (const p of pagos) {
+    if (p.role === "TASACION") continue;
+    const actual = porRol.get(p.role) ?? { role: p.role, agente: agentLabel(p.agent), pagado: 0 };
+    actual.pagado += Number(p.amount);
+    porRol.set(p.role, actual);
+  }
+  return [...porRol.values()];
+}
+
 // Lista corta de staff activo para el <select> de vendedor/comisionista
 // en Venta/Tasación/Comisión de alquiler. No hace falta un picker con
 // búsqueda: la plantilla de personal es chica y cabe entera en un combo.

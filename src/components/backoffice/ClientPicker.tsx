@@ -214,6 +214,10 @@ export function ClientPicker({
               <input name={field("email")} type="email" placeholder="ejemplo@correo.com" className="field w-full" />
             </div>
             <div className="flex flex-col gap-1 w-full">
+              <label className="text-xs font-semibold text-foreground/80">Dirección</label>
+              <input name={field("address")} placeholder="Opcional. Ej. Junín 1234, Corrientes" className="field w-full" />
+            </div>
+            <div className="flex flex-col gap-1 w-full">
               <label htmlFor={field("birthDate")} className="text-xs font-semibold text-foreground/80">
                 Fecha de nacimiento
               </label>

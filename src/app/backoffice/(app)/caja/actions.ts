@@ -27,6 +27,7 @@ import {
   type CuotaEntrada,
 } from "@/lib/comisiones";
 import { getActiveCommissionScheme, toRepartoSchemeInfo } from "@/lib/caja";
+import { aCentavos, planAjustePagos } from "@/lib/ajuste-pagos-agentes";
 import { diaArgentina } from "@/lib/visit-rules";
 import { optionalDecimal, optionalStr, requiredDate, requiredDecimal, requiredMethod, requiredStr } from "@/lib/form-utils";
 import {
@@ -295,27 +296,146 @@ export const actualizarAgentesVenta = conAviso(async function actualizarAgentesV
   const vendedorAgentId = optionalStr(formData.get("vendedorAgentId"));
   const captadorAgentId = optionalStr(formData.get("captadorAgentId"));
 
-  await withRetry(() => prisma.sale.update({ where: { id: saleId }, data: { vendedorAgentId, captadorAgentId } }));
+  // El reparto depende de quién está asignado (un rol sin agente lo cumple
+  // la inmobiliaria y su % va a agenciaAmount), así que se recalcula con
+  // el mismo esquema con el que se cargó la venta. Antes solo cambiaban
+  // los agentes y los montos quedaban como estaban: a un captador
+  // agregado después le seguía correspondiendo $0.
+  await withRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const sale = await tx.sale.findUnique({ where: { id: saleId }, include: { commissionScheme: true } });
+      if (!sale) throw new Error("La venta no existe.");
+      const reparto = sale.commissionScheme
+        ? calcularReparto(sale.commissionAmount, sale.commissionScheme, {
+            vendedorPresente: !!vendedorAgentId,
+            captadorPresente: !!captadorAgentId,
+          })
+        : {};
+      await tx.sale.update({ where: { id: saleId }, data: { vendedorAgentId, captadorAgentId, ...reparto } });
+    })
+  );
 
   revalidatePath("/backoffice/caja/ventas");
   revalidatePath(`/backoffice/caja/ventas/${saleId}`);
+  revalidatePath("/backoffice/agentes", "layout");
 });
 
+// Los pagos ya registrados a un agente que se saca no se tocan: quedan a
+// su nombre y su saldo queda a favor de la inmobiliaria.
 export const actualizarAgentesComisionAlquiler = conAviso(async function actualizarAgentesComisionAlquiler(rentalCommissionId: number, formData: FormData) {
   await requirePermission("caja.ver_todos");
 
   const vendedorAgentId = optionalStr(formData.get("vendedorAgentId"));
   const captadorAgentId = optionalStr(formData.get("captadorAgentId"));
 
+  // Mismo criterio que actualizarAgentesVenta: el reparto se recalcula
+  // con el esquema con el que se cargó la comisión.
   await withRetry(() =>
-    prisma.rentalCommission.update({
-      where: { id: rentalCommissionId },
-      data: { vendedorAgentId, captadorAgentId },
+    prisma.$transaction(async (tx) => {
+      const commission = await tx.rentalCommission.findUnique({
+        where: { id: rentalCommissionId },
+        include: { commissionScheme: true },
+      });
+      if (!commission) throw new Error("La comisión no existe.");
+      const reparto = commission.commissionScheme
+        ? calcularReparto(commission.amount, commission.commissionScheme, {
+            vendedorPresente: !!vendedorAgentId,
+            captadorPresente: !!captadorAgentId,
+          })
+        : {};
+      await tx.rentalCommission.update({
+        where: { id: rentalCommissionId },
+        data: { vendedorAgentId, captadorAgentId, ...reparto },
+      });
     })
   );
 
   revalidatePath("/backoffice/caja/comisiones");
   revalidatePath(`/backoffice/caja/comisiones/${rentalCommissionId}`);
+  revalidatePath("/backoffice/agentes", "layout");
+});
+
+// Corregir el monto de una comisión de alquiler ya cargada (un error de
+// tipeo, o una comisión que se acordó distinta). Antes no había forma
+// desde el sistema y se corregía a mano en la base.
+//
+// - El reparto se recalcula con el MISMO esquema con el que se cargó
+//   (está congelado, ver RentalCommission.commissionSchemeId) y con los
+//   agentes asignados hoy.
+// - Si la comisión ya tiene un cobro registrado (una cuota cobrada o el
+//   cobro de una renovación), no se puede cambiar el monto acá: ese
+//   ingreso ya está en Caja y habría que corregirlo también.
+// - Las cuotas pendientes del cronograma se borran: se armaron para el
+//   monto viejo y no suman el nuevo. Hay que volver a cargar el cobro.
+// - Los pagos ya registrados a agentes no se tocan solos. Si con el monto
+//   nuevo a alguien le queda pagado de más, se puede marcar
+//   "ajustarPagos": se reducen sus pagos (del más nuevo al más viejo)
+//   hasta lo que le corresponde ahora. Sin marcarlo, el saldo de ese
+//   agente queda a favor de la inmobiliaria.
+//
+// Pide caja.ver_todos, igual que corregir la atribución de agentes.
+export const actualizarMontoComisionAlquiler = conAviso(async function actualizarMontoComisionAlquiler(
+  rentalCommissionId: number,
+  formData: FormData
+) {
+  await requirePermission("caja.ver_todos");
+
+  const amount = new Prisma.Decimal(requiredDecimal(formData.get("amount"), "Monto de la comisión"));
+  if (amount.lessThanOrEqualTo(0)) throw new Error("El monto de la comisión tiene que ser mayor a cero.");
+  const ajustarPagos = formData.get("ajustarPagos") === "on";
+
+  await withRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const commission = await tx.rentalCommission.findUnique({
+        where: { id: rentalCommissionId },
+        include: { commissionScheme: true, cashMovement: true, installments: true },
+      });
+      if (!commission) throw new Error("La comisión no existe.");
+
+      if (commission.cashMovement || commission.installments.some((i) => i.status === "PAGADA")) {
+        throw new Error(
+          "Esta comisión ya tiene un cobro registrado en Caja, así que el monto no se puede cambiar desde acá."
+        );
+      }
+
+      const reparto = commission.commissionScheme
+        ? calcularReparto(amount, commission.commissionScheme, {
+            vendedorPresente: !!commission.vendedorAgentId,
+            captadorPresente: !!commission.captadorAgentId,
+          })
+        : null;
+
+      await tx.commissionInstallment.deleteMany({
+        where: { rentalCommissionId, status: { not: "PAGADA" } },
+      });
+      await tx.rentalCommission.update({
+        where: { id: rentalCommissionId },
+        data: { amount, ...(reparto ?? {}) },
+      });
+
+      if (!ajustarPagos || !reparto) return;
+
+      const pagos = await tx.agentDebtPayment.findMany({
+        where: { sourceType: "RENTAL_COMMISSION", sourceId: rentalCommissionId },
+        orderBy: [{ paidAt: "desc" }, { id: "desc" }],
+      });
+      const plan = planAjustePagos(
+        pagos.map((p) => ({ id: p.id, role: p.role, centavos: aCentavos(p.amount) })),
+        {
+          VENDEDOR: aCentavos(reparto.vendedorAmount.toDecimalPlaces(2)),
+          CAPTADOR: aCentavos(reparto.captadorAmount.toDecimalPlaces(2)),
+          AGENTE_FIJO: aCentavos(reparto.agenteFijoAmount.toDecimalPlaces(2)),
+        }
+      );
+      if (plan.borrar.length) await tx.agentDebtPayment.deleteMany({ where: { id: { in: plan.borrar } } });
+      for (const u of plan.actualizar) {
+        await tx.agentDebtPayment.update({ where: { id: u.id }, data: { amount: new Prisma.Decimal(u.centavos).div(100) } });
+      }
+    })
+  );
+
+  revalidatePath("/backoffice/caja", "layout");
+  revalidatePath("/backoffice/agentes", "layout");
 });
 
 // Las tasaciones no tienen captador (ver el modelo Appraisal).
@@ -324,10 +444,27 @@ export const actualizarAgenteTasacion = conAviso(async function actualizarAgente
 
   const vendedorAgentId = optionalStr(formData.get("vendedorAgentId"));
 
-  await withRetry(() => prisma.appraisal.update({ where: { id: appraisalId }, data: { vendedorAgentId } }));
+  // Mismo reparto que en crearTasacion: con agente, 50/50; sin agente,
+  // todo para la inmobiliaria. Antes solo cambiaba el agente y el monto
+  // quedaba como estaba (un agente agregado después no cobraba nada).
+  await withRetry(() =>
+    prisma.$transaction(async (tx) => {
+      const appraisal = await tx.appraisal.findUnique({ where: { id: appraisalId }, select: { amount: true } });
+      if (!appraisal) throw new Error("La tasación no existe.");
+      await tx.appraisal.update({
+        where: { id: appraisalId },
+        data: {
+          vendedorAgentId,
+          agentSharePercent: vendedorAgentId ? "50" : null,
+          agentAmount: vendedorAgentId ? appraisal.amount.div(2).toFixed(2) : null,
+        },
+      });
+    })
+  );
 
   revalidatePath("/backoffice/caja/tasaciones");
   revalidatePath(`/backoffice/caja/tasaciones/${appraisalId}`);
+  revalidatePath("/backoffice/agentes", "layout");
 });
 
 // Elimina una venta POR COMPLETO, con todo lo vinculado: cuotas de

@@ -77,6 +77,14 @@ export default async function ClienteDetailPage({ params, searchParams }: PagePr
           </div>
           <input name="phone" defaultValue={client.phone ?? ""} placeholder="Teléfono" disabled={!canEdit} className="field" />
           <input name="email" type="email" defaultValue={client.email ?? ""} placeholder="Email" disabled={!canEdit} className="field" />
+          <input
+            name="address"
+            defaultValue={client.address ?? ""}
+            placeholder="Dirección (opcional)"
+            aria-label="Dirección"
+            disabled={!canEdit}
+            className="field"
+          />
           {canEdit && (
             <button
               type="submit"

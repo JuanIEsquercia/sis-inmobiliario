@@ -162,7 +162,7 @@ export default async function TasacionDetailPage({ params, searchParams }: PageP
             Corregir atribución de agente
           </summary>
           <p className="mt-2 mb-3 text-[11px] leading-relaxed text-muted">
-            Define quién ve esta tasación: además de vos, la ve el agente asignado.
+            Define quién ve esta tasación: además de vos, la ve el agente asignado. Con agente el reparto es 50/50; sin agente, todo queda para la inmobiliaria.
           </p>
           <ActionForm mensajeExito="Agente actualizado" action={actualizarAgenteTasacion.bind(null, appraisal.id)} className="flex flex-wrap items-end gap-3">
             <AgentSelect
