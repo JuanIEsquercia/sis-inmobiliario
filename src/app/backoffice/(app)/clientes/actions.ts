@@ -22,6 +22,7 @@ export const actualizarCliente = conAviso(async function actualizarCliente(clien
         docId: optionalStr(formData.get("docId")),
         phone: optionalStr(formData.get("phone")),
         email: optionalStr(formData.get("email")),
+        address: optionalStr(formData.get("address")),
         birthDate: birthDateRaw ? new Date(birthDateRaw) : null,
       },
     })
