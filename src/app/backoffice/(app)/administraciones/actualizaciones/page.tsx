@@ -15,6 +15,7 @@ import { AplicarActualizacionDialog, type DetalleActualizacion } from "@/compone
 import { conDesde, rutaConParams } from "@/lib/navegacion";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
+const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
 // Fechas de índice: guardadas a medianoche UTC, se formatean en UTC para
 // que el 1/9 no se muestre como 31/8 en hora argentina.
 const fmtDateUTC = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium", timeZone: "UTC" });
@@ -266,7 +267,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                         {c.indexType?.code ?? "Sin índice"} · {fmtDateUTC.format(c.nextIndexationDueAt!)}
                       </span>
                       <span className="text-base font-bold text-foreground tabular-nums">
-                        {c.currency} {c.rentAmount.toString()}
+                        {c.currency} {fmtMoney(Number(c.rentAmount))}
                       </span>
                     </div>
 
@@ -278,7 +279,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                     >
                       <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
                         <DetailRow label="Inquilino" value={clientLabel(c.tenant)} />
-                        <DetailRow label="Alquiler actual" value={`${c.currency} ${c.rentAmount.toString()}`} highlight />
+                        <DetailRow label="Alquiler actual" value={`${c.currency} ${fmtMoney(Number(c.rentAmount))}`} highlight />
                         <DetailRow label="Índice" value={c.indexType?.code ?? "—"} />
                         <DetailRow label="Fecha de ajuste" value={fmtDateUTC.format(c.nextIndexationDueAt!)} />
                       </div>
@@ -312,7 +313,7 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                 <th>Código</th>
                 <th>Unidad</th>
                 <th>Inquilino</th>
-                <th>Alquiler actual</th>
+                <th className="text-right">Alquiler actual</th>
                 <th>Índice</th>
                 <th>Actualiza el</th>
                 {canIndexar && <th>Aplicar actualización</th>}
@@ -334,8 +335,8 @@ export default async function ActualizacionesPage({ searchParams }: PageProps) {
                       </Link>
                     </td>
                     <td className="text-muted">{clientLabel(c.tenant)}</td>
-                    <td className="font-semibold text-foreground whitespace-nowrap">
-                      {c.currency} {c.rentAmount.toString()}
+                    <td className="text-right font-semibold text-foreground whitespace-nowrap">
+                      {c.currency} {fmtMoney(Number(c.rentAmount))}
                     </td>
                     <td className="text-muted">{c.indexType?.code ?? "—"}</td>
                     <td className="whitespace-nowrap">

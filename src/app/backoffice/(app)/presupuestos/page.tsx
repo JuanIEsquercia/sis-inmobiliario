@@ -6,6 +6,7 @@ import { SearchField } from "@/components/backoffice/SearchField";
 import { ConfirmDeleteButton } from "@/components/backoffice/ConfirmDeleteButton";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
+import { PaginationBar } from "@/components/backoffice/PaginationBar";
 import { eliminarPresupuesto } from "./actions";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
@@ -16,13 +17,15 @@ const typeLabels: Record<string, string> = {
 };
 
 interface PageProps {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }
 
 export default async function PresupuestosPage({ searchParams }: PageProps) {
   const profile = await requirePermission("presupuestos.ver");
-  const { q } = await searchParams;
-  const budgets = await getBudgets(q);
+  const sp = await searchParams;
+  const q = sp.q;
+  const page = Number(sp.page) || 1;
+  const { items: budgets, total, totalPages } = await getBudgets(q, page);
   const canManage = profile.permissions.includes("presupuestos.crear");
 
   return (
@@ -49,7 +52,7 @@ export default async function PresupuestosPage({ searchParams }: PageProps) {
       <ResponsiveDataGrid
         isEmpty={budgets.length === 0}
         emptyMessage={q ? "No se encontraron presupuestos con esa búsqueda." : "Todavía no hay presupuestos cargados."}
-        breakpoint="lg"
+        breakpoint="xl"
         mobileCards={
           <>
             {budgets.map((b) => {
@@ -150,9 +153,9 @@ export default async function PresupuestosPage({ searchParams }: PageProps) {
                 <th>Tipo</th>
                 <th>Propiedad</th>
                 <th>Partes</th>
-                <th>Total</th>
+                <th className="text-right">Total</th>
                 <th>Hecho por</th>
-                {canManage && <th>Acciones</th>}
+                {canManage && <th className="text-right">Acciones</th>}
               </tr>
             </thead>
             <tbody>
@@ -174,11 +177,11 @@ export default async function PresupuestosPage({ searchParams }: PageProps) {
                         ? `Comprador: ${b.buyerName ?? "—"} · Propietario: ${b.ownerName ?? "—"}`
                         : `Inquilino: ${b.tenantName ?? "—"}`}
                     </td>
-                    <td className="text-foreground font-medium">
+                    <td className="text-right text-foreground font-medium whitespace-nowrap">
                       {isVenta ? (
-                        <span className="flex flex-col text-xs">
-                          <span>Comprador: {compradorTotals || "—"}</span>
-                          <span>Propietario: {propietarioTotals || "—"}</span>
+                        <span className="flex flex-col items-end text-xs">
+                          <span>Comp.: {compradorTotals || "—"}</span>
+                          <span className="text-muted">Prop.: {propietarioTotals || "—"}</span>
                         </span>
                       ) : (
                         formatBudgetTotals(budgetTotalsByCurrency(b.items)) || "—"
@@ -186,11 +189,11 @@ export default async function PresupuestosPage({ searchParams }: PageProps) {
                     </td>
                     <td className="text-muted">{creatorLabel(b.createdBy)}</td>
                     {canManage && (
-                      <td>
+                      <td className="text-right">
                         <ConfirmDeleteButton
                           mensajeExito="Presupuesto eliminado"
                           action={eliminarPresupuesto.bind(null, b.id)}
-                          triggerClassName="rounded-lg border border-border px-2.5 py-1 text-xs text-muted hover:bg-surface hover:text-foreground cursor-pointer"
+                          triggerClassName="rounded-lg border border-border px-2.5 py-1 text-xs text-muted hover:bg-surface hover:text-destructive cursor-pointer"
                           title="¿Eliminar este presupuesto?"
                           description={`Se va a borrar "${b.unitDetail}" y todos sus conceptos cargados. Esta acción no se puede deshacer.`}
                         />
@@ -203,6 +206,8 @@ export default async function PresupuestosPage({ searchParams }: PageProps) {
           </table>
         }
       />
+
+      <PaginationBar page={page} totalPages={totalPages} total={total} params={{ q }} />
     </div>
   );
 }

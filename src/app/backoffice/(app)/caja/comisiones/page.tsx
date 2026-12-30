@@ -4,6 +4,8 @@ import { getRentalCommissions, agentLabel } from "@/lib/caja";
 import { clientLabel } from "@/lib/alquileres";
 import { SeccionTabs } from "@/components/backoffice/SeccionTabs";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
+import { PaginationBar } from "@/components/backoffice/PaginationBar";
 
 const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
 const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
@@ -13,9 +15,15 @@ const originLabels: Record<string, string> = {
   RENOVACION: "Renovación",
 };
 
-export default async function ComisionesPage() {
+interface PageProps {
+  searchParams: Promise<{ page?: string }>;
+}
+
+export default async function ComisionesPage({ searchParams }: PageProps) {
   const profile = await requirePermission("caja.ver");
-  const commissions = await getRentalCommissions(cajaOwnerId(profile));
+  const sp = await searchParams;
+  const page = Number(sp.page) || 1;
+  const { items: commissions, total, totalPages } = await getRentalCommissions(cajaOwnerId(profile), page);
 
   return (
     <div className="space-y-6">
@@ -41,6 +49,7 @@ export default async function ComisionesPage() {
       <ResponsiveDataGrid
         isEmpty={commissions.length === 0}
         emptyMessage="Todavía no hay comisiones de alquiler cargadas."
+        breakpoint="xl"
         mobileCards={
           <>
             {commissions.map((c) => {
@@ -49,68 +58,79 @@ export default async function ComisionesPage() {
                 : c.installments.length > 0
                   ? c.installments.every((i) => i.status === "PAGADA")
                     ? "✓ Cobrada"
-                    : `${c.installments.filter((i) => i.status === "PAGADA").length}/${c.installments.length} cuotas cobradas`
+                    : `${c.installments.filter((i) => i.status === "PAGADA").length}/${c.installments.length} cuotas`
                   : "Pendiente";
 
               const isCobrada = cobroState.includes("✓");
+              const badge = (
+                <span
+                  className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+                    isCobrada
+                      ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+                      : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
+                  }`}
+                >
+                  {cobroState}
+                </span>
+              );
 
               return (
-                <div key={c.id} className="rounded-2xl border border-border/60 bg-surface p-4 shadow-sm space-y-3">
-                  <div className="flex items-start justify-between gap-3 border-b border-border/40 pb-2.5">
-                    <div>
-                      <span className="font-mono text-xs font-bold text-accent bg-accent/10 border border-accent/20 px-2 py-0.5 rounded-lg">
-                        {originLabels[c.origin] ?? c.origin}
-                      </span>
+                <div
+                  key={c.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                >
+                  <div className="space-y-1">
+                    <div className="flex items-start justify-between gap-2">
                       <Link
                         href={`/backoffice/caja/comisiones/${c.id}`}
-                        className="font-bold text-foreground hover:text-accent transition-colors text-base block mt-1"
+                        className="text-sm font-bold text-foreground hover:text-accent leading-snug"
                       >
-                        {c.contract.unit.address} — {clientLabel(c.contract.tenant)}
+                        {c.contract.unit.address}
                       </Link>
+                      {badge}
                     </div>
-                    <span
-                      className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                        isCobrada
-                          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                          : "bg-amber-500/10 text-amber-600 dark:text-amber-400 border-amber-500/20"
-                      }`}
-                    >
-                      {cobroState}
-                    </span>
+                    <p className="text-xs text-muted truncate">
+                      {originLabels[c.origin] ?? c.origin} · {clientLabel(c.contract.tenant)}
+                    </p>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                      <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Vendedor</span>
-                      <span className="font-semibold text-foreground truncate block">
-                        {c.origin === "RENOVACION" ? "—" : agentLabel(c.vendedorAgent)}
+                  <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-3">
+                    <div className="tabular-nums">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">
+                        {fmtDate.format(c.earnedAt)}
                       </span>
-                    </div>
-                    <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                      <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Captador</span>
-                      <span className="font-semibold text-foreground truncate block">
-                        {c.origin === "RENOVACION" ? "—" : agentLabel(c.captadorAgent)}
-                      </span>
-                    </div>
-                    <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                      <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Monto</span>
-                      <span className="font-extrabold text-foreground">
+                      <span className="text-base font-bold text-foreground">
                         {c.currency} {fmtMoney(Number(c.amount))}
                       </span>
                     </div>
-                    <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                      <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Fecha</span>
-                      <span className="font-semibold text-foreground">{fmtDate.format(c.earnedAt)}</span>
-                    </div>
-                  </div>
 
-                  <div>
-                    <Link
-                      href={`/backoffice/caja/comisiones/${c.id}`}
-                      className="flex h-10 w-full items-center justify-center rounded-xl bg-surface border border-border text-xs font-semibold text-foreground hover:bg-background transition-colors"
+                    <MobileDetailModal
+                      title={c.contract.unit.address}
+                      subtitle={`${originLabels[c.origin] ?? c.origin} · ${clientLabel(c.contract.tenant)}`}
+                      badge={badge}
+                      triggerLabel="Detalle"
                     >
-                      Ver Detalle de Comisión
-                    </Link>
+                      <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                        <DetailRow label="Fecha" value={fmtDate.format(c.earnedAt)} />
+                        <DetailRow label="Origen" value={originLabels[c.origin] ?? c.origin} />
+                        <DetailRow
+                          label="Vendedor"
+                          value={c.origin === "RENOVACION" ? "—" : agentLabel(c.vendedorAgent)}
+                        />
+                        <DetailRow
+                          label="Captador"
+                          value={c.origin === "RENOVACION" ? "—" : agentLabel(c.captadorAgent)}
+                        />
+                        <DetailRow label="Monto" value={`${c.currency} ${fmtMoney(Number(c.amount))}`} highlight />
+                        <DetailRow label="Cobro" value={cobroState} />
+                      </div>
+                      <Link
+                        href={`/backoffice/caja/comisiones/${c.id}`}
+                        className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
+                      >
+                        Abrir detalle de comisión
+                      </Link>
+                    </MobileDetailModal>
                   </div>
                 </div>
               );
@@ -118,41 +138,42 @@ export default async function ComisionesPage() {
           </>
         }
         table={
-          <table className="w-full text-sm">
+          <table className="bo-table">
             <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                <th className="px-4 py-3">Fecha</th>
-                <th className="px-4 py-3">Contrato</th>
-                <th className="px-4 py-3">Origen</th>
-                <th className="px-4 py-3">Vendedor</th>
-                <th className="px-4 py-3">Captador</th>
-                <th className="px-4 py-3">Monto</th>
-                <th className="px-4 py-3 text-right">Cobro</th>
+              <tr>
+                <th>Fecha</th>
+                <th>Contrato</th>
+                <th>Origen</th>
+                <th>Vendedor</th>
+                <th>Captador</th>
+                <th className="text-right">Monto</th>
+                <th className="text-right">Cobro</th>
               </tr>
             </thead>
             <tbody>
               {commissions.map((c) => (
-                <tr key={c.id} className="border-b border-border last:border-0 hover:bg-surface">
-                  <td className="px-4 py-3 text-muted font-medium">{fmtDate.format(c.earnedAt)}</td>
-                  <td className="px-4 py-3">
+                <tr key={c.id}>
+                  <td className="text-muted whitespace-nowrap">{fmtDate.format(c.earnedAt)}</td>
+                  <td>
                     <Link
                       href={`/backoffice/caja/comisiones/${c.id}`}
-                      className="font-semibold text-foreground hover:underline"
+                      className="font-semibold text-foreground hover:text-accent hover:underline"
                     >
-                      {c.contract.unit.address} — {clientLabel(c.contract.tenant)}
+                      {c.contract.unit.address}
                     </Link>
+                    <span className="block text-xs text-muted">{clientLabel(c.contract.tenant)}</span>
                   </td>
-                  <td className="px-4 py-3 text-muted">{originLabels[c.origin] ?? c.origin}</td>
-                  <td className="px-4 py-3 text-muted font-medium">
+                  <td className="text-muted whitespace-nowrap">{originLabels[c.origin] ?? c.origin}</td>
+                  <td className="text-muted">
                     {c.origin === "RENOVACION" ? "—" : agentLabel(c.vendedorAgent)}
                   </td>
-                  <td className="px-4 py-3 text-muted font-medium">
+                  <td className="text-muted">
                     {c.origin === "RENOVACION" ? "—" : agentLabel(c.captadorAgent)}
                   </td>
-                  <td className="px-4 py-3 font-bold text-foreground">
+                  <td className="text-right font-bold text-foreground whitespace-nowrap">
                     {c.currency} {fmtMoney(Number(c.amount))}
                   </td>
-                  <td className="px-4 py-3 text-right text-xs font-semibold text-muted">
+                  <td className="text-right text-xs font-semibold text-muted whitespace-nowrap">
                     {c.cashMovement
                       ? "✓ Cobrada"
                       : c.installments.length > 0
@@ -167,6 +188,8 @@ export default async function ComisionesPage() {
           </table>
         }
       />
+
+      <PaginationBar page={page} totalPages={totalPages} total={total} />
     </div>
   );
 }

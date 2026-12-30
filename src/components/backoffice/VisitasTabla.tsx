@@ -24,7 +24,7 @@ export function VisitasTabla({
     <ResponsiveDataGrid
       isEmpty={visitas.length === 0}
       emptyMessage={vacio}
-      breakpoint="lg"
+      breakpoint={sin.length === 0 ? "xl" : "lg"}
       mobileCards={
         <>
           {visitas.map((v) => {

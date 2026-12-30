@@ -79,7 +79,7 @@ export function AgentDebtItemsTable({
       <ResponsiveDataGrid
         isEmpty={debtItems.length === 0}
         emptyMessage="Sin operaciones todavía."
-        breakpoint="lg"
+        breakpoint="xl"
         mobileCards={
           <>
             {debtItems.map((item) => {
@@ -196,9 +196,9 @@ export function AgentDebtItemsTable({
                 <th>Origen</th>
                 <th>Rol</th>
                 <th>Operación</th>
-                <th>Devengado</th>
-                <th>Saldo</th>
-                {canRegistrarPago && <th>Acciones</th>}
+                <th className="text-right">Devengado</th>
+                <th className="text-right">Saldo</th>
+                {canRegistrarPago && <th className="text-right">Acciones</th>}
               </tr>
             </thead>
             <tbody>
@@ -229,10 +229,10 @@ export function AgentDebtItemsTable({
                         {item.description}
                       </Link>
                     </td>
-                    <td className="text-foreground whitespace-nowrap">
+                    <td className="text-right text-foreground whitespace-nowrap">
                       {item.currency} {fmtMoney(item.amount)}
                     </td>
-                    <td className="whitespace-nowrap">
+                    <td className="text-right whitespace-nowrap">
                       {item.saldo > 0 ? (
                         <span className="font-semibold text-accent">
                           {item.currency} {fmtMoney(item.saldo)}
@@ -242,7 +242,7 @@ export function AgentDebtItemsTable({
                       )}
                     </td>
                     {canRegistrarPago && (
-                      <td>
+                      <td className="text-right">
                         {item.saldo > 0 && (
                           <PagarDeudaDialog
                             agentId={agentId}

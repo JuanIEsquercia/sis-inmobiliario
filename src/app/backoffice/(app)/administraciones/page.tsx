@@ -7,6 +7,8 @@ import { SelectAllCheckbox } from "@/components/backoffice/SelectAllCheckbox";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { KpiStatCard } from "@/components/backoffice/KpiStatCard";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
+import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
+import { PaginationBar } from "@/components/backoffice/PaginationBar";
 import { asignarContratosAGrupo, finalizarContrato } from "./actions";
 import { FinalizarContratoDialog } from "@/components/backoffice/FinalizarContratoDialog";
 import { conDesde, rutaConParams } from "@/lib/navegacion";
@@ -18,31 +20,48 @@ const statusLabels: Record<string, string> = {
   ANULADO: "Anulado",
 };
 
+const fmtMoney = (n: number) => n.toLocaleString("es-AR", { maximumFractionDigits: 2 });
+const fmtDate = new Intl.DateTimeFormat("es-AR", { dateStyle: "medium" });
+
 const BULK_FORM_ID = "asignar-grupo-form";
 
 interface PageProps {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }
 
 export default async function AdministracionesPage({ searchParams }: PageProps) {
   const profile = await requirePermission("administraciones.ver");
   const scope = await getContractGroupScope(profile);
-  const { q } = await searchParams;
+  const sp = await searchParams;
+  const q = sp.q;
+  const page = Number(sp.page) || 1;
   const canManageGroups = profile.permissions.includes("administraciones.grupos.gestionar");
   const canFinalizar = profile.permissions.includes("administraciones.crear");
-  const [contracts, groups] = await Promise.all([
-    getContracts(scope, q),
+
+  const [{ items: contracts, total, totalPages, totalActivos, conIndexacionPendiente }, groups] = await Promise.all([
+    getContracts(scope, q, page),
     canManageGroups ? getContractGroups() : Promise.resolve([]),
   ]);
 
-  // Con una búsqueda activa, el contrato que abras vuelve a esa misma
-  // búsqueda. Sin búsqueda no hace falta: su "Volver" ya trae acá.
   const hrefContrato = (id: number) =>
-    conDesde(`/backoffice/administraciones/${id}`, q ? rutaConParams("/backoffice/administraciones", { q }) : null);
+    conDesde(
+      `/backoffice/administraciones/${id}`,
+      q || page > 1
+        ? rutaConParams("/backoffice/administraciones", { q, page: page > 1 ? String(page) : undefined })
+        : null
+    );
 
-  // Métricas
-  const totalActivos = contracts.filter((c) => c.status === "ACTIVO").length;
-  const conIndexacionPendiente = contracts.filter((c) => c.status === "ACTIVO" && c.nextIndexationDueAt).length;
+  const renderStatusBadge = (status: string) => (
+    <span
+      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
+        status === "ACTIVO"
+          ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
+          : "bg-muted/10 text-muted border-border/50"
+      }`}
+    >
+      {statusLabels[status] ?? status}
+    </span>
+  );
 
   return (
     <div className="space-y-6">
@@ -68,7 +87,7 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <KpiStatCard
           title="Total Contratos"
-          value={contracts.length}
+          value={total}
           subtitle={q ? "Resultados de búsqueda" : "Registrados en el sistema"}
           icon={
             <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
@@ -115,7 +134,7 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
         >
           <div className="flex items-center gap-2 font-medium text-foreground">
             <SelectAllCheckbox formId={BULK_FORM_ID} />
-            <span>Seleccionar todos</span>
+            <span>Seleccionar página</span>
           </div>
 
           {groups.length === 0 ? (
@@ -146,155 +165,157 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
         </ActionForm>
       )}
 
-      {/* Grid Adaptativo (Tarjetas Móviles + Tabla Desktop) */}
+      {/* Grid Adaptativo (Tarjetas Compactas Móvil/Tablet + Tabla Desktop xl) */}
       <ResponsiveDataGrid
         isEmpty={contracts.length === 0}
         emptyMessage={q ? "No se encontraron contratos con esa búsqueda." : "Todavía no hay contratos cargados."}
+        breakpoint="xl"
         mobileCards={
           <>
-            {contracts.map((c) => (
-              <div key={c.id} className="rounded-2xl border border-border/60 bg-surface p-4 shadow-sm space-y-3">
-                <div className="flex items-start justify-between gap-3 border-b border-border/40 pb-3">
-                  <div className="flex items-center gap-2.5">
+            {contracts.map((c) => {
+              const rentFormatted = `${c.currency} ${fmtMoney(Number(c.rentAmount))}`;
+              const nextActText = c.nextIndexationDueAt ? fmtDate.format(c.nextIndexationDueAt) : "—";
+
+              return (
+                <div
+                  key={c.id}
+                  className="flex flex-col justify-between gap-3 rounded-2xl border border-border/60 bg-surface p-4 shadow-xs"
+                >
+                  <div className="flex items-start gap-2.5">
                     {canManageGroups && (
                       <input
                         type="checkbox"
                         form={BULK_FORM_ID}
                         name="contractIds"
                         value={c.id}
-                        className="h-4 w-4 accent-accent rounded"
+                        className="mt-0.5 h-4 w-4 shrink-0 accent-accent rounded cursor-pointer"
                         aria-label={`Seleccionar contrato ${c.unit.propertyCode}`}
                       />
                     )}
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-accent bg-accent/10 border border-accent/20 px-2 py-0.5 rounded-lg">
-                          {c.unit.propertyCode}
-                        </span>
-                        <span className="text-[10px] text-muted">N° {c.id}</span>
-                        {c.group && (
-                          <span className="text-[10px] font-bold text-muted bg-background border border-border px-2 py-0.5 rounded-lg">
-                            {c.group.name}
-                          </span>
-                        )}
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <Link
+                          href={hrefContrato(c.id)}
+                          className="text-sm font-bold text-foreground hover:text-accent leading-snug"
+                        >
+                          {c.unit.address}
+                        </Link>
+                        {renderStatusBadge(c.status)}
                       </div>
-                      <Link
-                        href={hrefContrato(c.id)}
-                        className="font-bold text-foreground hover:text-accent transition-colors text-base block mt-1"
-                      >
-                        {c.unit.address}
-                      </Link>
+                      <p className="text-[11px] text-muted truncate">
+                        <span className="font-mono font-semibold text-accent">{c.unit.propertyCode}</span> · N° {c.id}
+                        {c.group ? ` · ${c.group.name}` : ""}
+                      </p>
+                      <p className="text-xs text-muted truncate">
+                        Inq.: <span className="font-medium text-foreground/85">{clientLabel(c.tenant)}</span>
+                      </p>
                     </div>
                   </div>
-                  <span
-                    className={`rounded-full border px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider ${
-                      c.status === "ACTIVO"
-                        ? "bg-emerald-500/10 text-emerald-600 dark:text-emerald-400 border-emerald-500/20"
-                        : "bg-muted/10 text-muted border-border/50"
-                    }`}
-                  >
-                    {statusLabels[c.status] ?? c.status}
-                  </span>
-                </div>
 
-                <div className="grid grid-cols-2 gap-2 text-xs">
-                  <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                    <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Inquilino</span>
-                    <span className="font-semibold text-foreground truncate block">{clientLabel(c.tenant)}</span>
-                  </div>
-                  <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                    <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Propietario</span>
-                    <span className="font-semibold text-foreground truncate block">{clientLabel(c.owner)}</span>
-                  </div>
-                  <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                    <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Alquiler</span>
-                    <span className="font-bold text-foreground">
-                      {c.currency} {c.rentAmount.toString()}
-                    </span>
-                  </div>
-                  <div className="bg-background/50 p-2.5 rounded-xl border border-border/40">
-                    <span className="text-muted block text-[10px] uppercase font-bold tracking-wider">Próx. Act.</span>
-                    <span className="font-semibold text-foreground">
-                      {c.nextIndexationDueAt
-                        ? new Intl.DateTimeFormat("es-AR").format(c.nextIndexationDueAt)
-                        : "—"}
-                    </span>
+                  <div className="flex items-end justify-between gap-2 border-t border-border/40 pt-3">
+                    <div className="tabular-nums">
+                      <span className="block text-[10px] font-semibold uppercase tracking-wider text-muted">
+                        Alquiler{c.nextIndexationDueAt ? ` · Act. ${nextActText}` : ""}
+                      </span>
+                      <span className="text-base font-bold text-foreground">{rentFormatted}</span>
+                    </div>
+
+                    <MobileDetailModal
+                      title={c.unit.address}
+                      subtitle={`${c.unit.propertyCode} · Contrato N° ${c.id}`}
+                      badge={renderStatusBadge(c.status)}
+                      triggerLabel="Detalle"
+                    >
+                      <div className="rounded-xl border border-border/50 bg-background/50 px-3.5 py-1">
+                        <DetailRow label="Inquilino" value={clientLabel(c.tenant)} />
+                        <DetailRow label="Propietario" value={clientLabel(c.owner)} />
+                        <DetailRow label="Alquiler" value={rentFormatted} highlight />
+                        <DetailRow label="Administra" value={c.isAdministered ? "Sí" : "No"} />
+                        <DetailRow label="Próx. actualización" value={nextActText} />
+                        {canManageGroups && <DetailRow label="Grupo" value={c.group?.name ?? "—"} />}
+                      </div>
+
+                      {canFinalizar && c.status === "ACTIVO" && (
+                        <div className="flex items-center justify-between gap-3 rounded-xl border border-border/50 bg-background/30 p-3.5">
+                          <span className="text-[11px] font-bold uppercase tracking-wider text-muted">
+                            Cerrar el contrato
+                          </span>
+                          <FinalizarContratoDialog
+                            action={finalizarContrato.bind(null, c.id)}
+                            contrato={`N° ${c.id} · ${c.unit.propertyCode} — ${c.unit.address}`}
+                          />
+                        </div>
+                      )}
+
+                      <Link
+                        href={hrefContrato(c.id)}
+                        className="flex w-full items-center justify-center rounded-xl bg-accent px-4 py-2.5 text-xs font-bold text-accent-foreground hover:bg-accent-strong transition-colors"
+                      >
+                        Abrir ficha de contrato
+                      </Link>
+                    </MobileDetailModal>
                   </div>
                 </div>
-
-                {canFinalizar && c.status === "ACTIVO" && (
-                  <div className="flex justify-end pt-1 border-t border-border/40">
-                    <FinalizarContratoDialog
-                      action={finalizarContrato.bind(null, c.id)}
-                      contrato={`N° ${c.id} · ${c.unit.propertyCode} — ${c.unit.address}`}
-                    />
-                  </div>
-                )}
-
-                <div>
-                  <Link
-                    href={hrefContrato(c.id)}
-                    className="flex h-10 w-full items-center justify-center rounded-xl bg-surface border border-border text-xs font-semibold text-foreground hover:bg-background transition-colors"
-                  >
-                    Ver Ficha de Contrato
-                  </Link>
-                </div>
-              </div>
-            ))}
+              );
+            })}
           </>
         }
         table={
-          <table className="w-full text-sm">
+          <table className="bo-table">
             <thead>
-              <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                {canManageGroups && <th className="px-4 py-3" />}
-                <th className="px-4 py-3">Código</th>
-                <th className="px-4 py-3">Unidad</th>
-                <th className="px-4 py-3">Inquilino</th>
-                <th className="px-4 py-3">Propietario</th>
-                <th className="px-4 py-3">Alquiler</th>
-                <th className="px-4 py-3">Administra</th>
-                <th className="px-4 py-3">Próx. actualización</th>
-                <th className="px-4 py-3">Estado</th>
-                {canManageGroups && <th className="px-4 py-3">Grupo</th>}
+              <tr>
+                {canManageGroups && <th className="w-8" />}
+                <th>Código</th>
+                <th>Unidad</th>
+                <th>Partes</th>
+                <th className="text-right">Alquiler</th>
+                <th>Próx. actualización</th>
+                {canManageGroups && <th>Grupo</th>}
+                <th>Estado</th>
               </tr>
             </thead>
             <tbody>
               {contracts.map((c) => (
-                <tr key={c.id} className="border-b border-border last:border-0 hover:bg-surface">
+                <tr key={c.id}>
                   {canManageGroups && (
-                    <td className="px-4 py-3">
+                    <td>
                       <input
                         type="checkbox"
                         form={BULK_FORM_ID}
                         name="contractIds"
                         value={c.id}
-                        className="h-3.5 w-3.5 accent-accent"
+                        className="h-4 w-4 accent-accent cursor-pointer rounded"
                         aria-label={`Seleccionar contrato ${c.unit.propertyCode}`}
                       />
                     </td>
                   )}
-                  <td className="px-4 py-3 font-mono font-medium text-accent">
+                  <td className="font-mono font-medium text-accent whitespace-nowrap">
                     {c.unit.propertyCode}
                     <span className="block font-sans text-[10px] font-normal text-muted">N° {c.id}</span>
                   </td>
-                  <td className="px-4 py-3">
-                    <Link href={hrefContrato(c.id)} className="font-semibold text-foreground hover:underline">
+                  <td>
+                    <Link href={hrefContrato(c.id)} className="font-semibold text-foreground hover:text-accent hover:underline">
                       {c.unit.address}
                     </Link>
                   </td>
-                  <td className="px-4 py-3 text-muted">{clientLabel(c.tenant)}</td>
-                  <td className="px-4 py-3 text-muted">{clientLabel(c.owner)}</td>
-                  <td className="px-4 py-3 font-medium text-foreground">
-                    {c.currency} {c.rentAmount.toString()}
+                  <td>
+                    <span className="block text-xs text-foreground">
+                      <span className="text-muted">Inq.:</span> {clientLabel(c.tenant)}
+                    </span>
+                    <span className="block text-xs text-muted">
+                      Prop.: {clientLabel(c.owner)}
+                    </span>
                   </td>
-                  <td className="px-4 py-3 text-muted">{c.isAdministered ? "Sí" : "No"}</td>
-                  <td className="px-4 py-3 text-muted">
-                    {c.nextIndexationDueAt
-                      ? new Intl.DateTimeFormat("es-AR").format(c.nextIndexationDueAt)
-                      : "—"}
+                  <td className="text-right font-semibold text-foreground whitespace-nowrap">
+                    {c.currency} {fmtMoney(Number(c.rentAmount))}
                   </td>
-                  <td className="px-4 py-3 text-muted">
+                  <td className="text-muted whitespace-nowrap">
+                    {c.nextIndexationDueAt ? fmtDate.format(c.nextIndexationDueAt) : "—"}
+                  </td>
+                  {canManageGroups && (
+                    <td className="text-muted text-xs">{c.group?.name ?? "—"}</td>
+                  )}
+                  <td>
                     {canFinalizar && c.status === "ACTIVO" ? (
                       <span className="inline-flex items-center gap-2">
                         {statusLabels[c.status]}
@@ -304,18 +325,17 @@ export default async function AdministracionesPage({ searchParams }: PageProps) 
                         />
                       </span>
                     ) : (
-                      statusLabels[c.status]
+                      renderStatusBadge(c.status)
                     )}
                   </td>
-                  {canManageGroups && (
-                    <td className="px-4 py-3 text-muted">{c.group?.name ?? "—"}</td>
-                  )}
                 </tr>
               ))}
             </tbody>
           </table>
         }
       />
+
+      <PaginationBar page={page} totalPages={totalPages} total={total} params={{ q }} />
     </div>
   );
 }

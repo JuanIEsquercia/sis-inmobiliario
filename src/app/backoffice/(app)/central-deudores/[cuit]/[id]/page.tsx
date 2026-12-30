@@ -100,7 +100,7 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
       </p>
 
       {!check.found ? (
-        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-emerald-700">
+        <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-5 text-sm text-emerald-700 dark:text-emerald-400">
           Sin antecedentes en el BCRA — no figura deuda, historial de atrasos ni cheques rechazados para este
           CUIT/CUIL.
         </div>
@@ -171,8 +171,8 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
                       <tr>
                         <th>Entidad</th>
                         <th>Situación</th>
-                        <th>Monto (miles $)</th>
-                        <th>Días atraso</th>
+                        <th className="text-right">Monto (miles $)</th>
+                        <th className="text-right">Días atraso</th>
                         <th>Observaciones</th>
                       </tr>
                     </thead>
@@ -194,8 +194,8 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
                                 {e.situacion} — {SITUACION_LABELS[e.situacion] ?? "—"}
                               </span>
                             </td>
-                            <td className="text-muted whitespace-nowrap">{fmtMoney(e.monto)}</td>
-                            <td className="text-muted">{e.diasAtrasoPago ?? 0}</td>
+                            <td className="text-right text-muted whitespace-nowrap">{fmtMoney(e.monto)}</td>
+                            <td className="text-right text-muted">{e.diasAtrasoPago ?? 0}</td>
                             <td className="text-xs text-muted">{flags.length ? flags.join(", ") : "—"}</td>
                           </tr>
                         );
@@ -216,31 +216,31 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
             ) : (
               <div className="flex flex-col gap-4">
                 {historicoPorBanco.map((banco) => (
-                  <div key={banco.entidad} className="overflow-x-auto rounded-xl border border-border">
-                    <div className="flex items-center justify-between border-b border-border bg-surface/40 px-4 py-2.5">
+                  <div key={banco.entidad} className="overflow-x-auto rounded-2xl border border-border/60 bg-surface shadow-xs">
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/60 bg-background/40 px-4 py-2.5">
                       <span className="text-sm font-semibold text-foreground">{banco.entidad}</span>
                       <span className={`rounded-full border px-2.5 py-1 text-xs font-semibold ${situacionColorClass(banco.peorSituacion)}`}>
                         Peor situación: {banco.peorSituacion}
                       </span>
                     </div>
-                    <table className="w-full text-sm">
+                    <table className="bo-table">
                       <thead>
-                        <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted">
-                          <th className="px-4 py-2.5">Período</th>
-                          <th className="px-4 py-2.5">Situación</th>
-                          <th className="px-4 py-2.5">Monto (miles $)</th>
+                        <tr>
+                          <th>Período</th>
+                          <th>Situación</th>
+                          <th className="text-right">Monto (miles $)</th>
                         </tr>
                       </thead>
                       <tbody>
                         {banco.periodos.map((p) => (
-                          <tr key={p.periodo} className={`border-b border-border last:border-0 hover:bg-surface ${situacionRowClass(p.situacion)}`}>
-                            <td className="px-4 py-2.5 text-muted">{periodoLabel(p.periodo)}</td>
-                            <td className="px-4 py-2.5">
+                          <tr key={p.periodo} className={situacionRowClass(p.situacion)}>
+                            <td className="text-muted whitespace-nowrap">{periodoLabel(p.periodo)}</td>
+                            <td>
                               <span className={`rounded-full border px-2 py-0.5 text-xs font-semibold ${situacionColorClass(p.situacion)}`}>
                                 {p.situacion}
                               </span>
                             </td>
-                            <td className="px-4 py-2.5 text-muted">{fmtMoney(p.monto)}</td>
+                            <td className="text-right text-foreground font-medium whitespace-nowrap">{fmtMoney(p.monto)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -343,7 +343,7 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
                           <th>Causal</th>
                           <th>N° Cheque</th>
                           <th>Fecha rechazo</th>
-                          <th>Monto</th>
+                          <th className="text-right">Monto</th>
                           <th>Fecha de pago (cheque)</th>
                           <th>Multa</th>
                         </tr>
@@ -356,7 +356,7 @@ export default async function CreditCheckDetailPage({ params }: PageProps) {
                                 <td className="text-foreground">{c.causal}</td>
                                 <td className="text-muted">{d.nroCheque}</td>
                                 <td className="text-muted whitespace-nowrap">{fmtDate.format(new Date(d.fechaRechazo))}</td>
-                                <td className="text-foreground font-medium whitespace-nowrap">$ {fmtMoney(d.monto)}</td>
+                                <td className="text-right text-foreground font-medium whitespace-nowrap">$ {fmtMoney(d.monto)}</td>
                                 <td className="text-muted whitespace-nowrap">
                                   {d.fechaPago ? fmtDate.format(new Date(d.fechaPago)) : "Sin abonar"}
                                 </td>

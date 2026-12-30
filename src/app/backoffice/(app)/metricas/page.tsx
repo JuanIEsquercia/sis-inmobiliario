@@ -54,13 +54,13 @@ export default async function MetricasPage({ searchParams }: PageProps) {
         </p>
       </div>
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-surface p-1.5 shadow-sm">
+      <div className="flex flex-wrap items-center gap-2 max-w-full">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full rounded-2xl border border-border/60 bg-surface p-1.5 shadow-sm">
           {(["7", "30", "90"] as const).map((n) => (
             <Link
               key={n}
               href={`/backoffice/metricas?periodo=${n}`}
-              className={`rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
+              className={`shrink-0 rounded-xl px-4 py-2 text-xs font-bold uppercase tracking-wider transition-all ${
                 periodo.clave === n ? "bg-accent text-accent-foreground shadow-sm" : "text-muted hover:bg-background hover:text-foreground"
               }`}
             >
@@ -68,12 +68,12 @@ export default async function MetricasPage({ searchParams }: PageProps) {
             </Link>
           ))}
         </div>
-        <div className="flex flex-wrap items-center gap-1 rounded-2xl border border-border/60 bg-surface p-1.5 shadow-sm">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar max-w-full rounded-2xl border border-border/60 bg-surface p-1.5 shadow-sm">
           {mesesRecientes(ahora).map((mes) => (
             <Link
               key={mes.clave}
               href={`/backoffice/metricas?periodo=${mes.clave}`}
-              className={`rounded-xl px-3 py-2 text-xs font-bold transition-all ${
+              className={`shrink-0 rounded-xl px-3 py-2 text-xs font-bold transition-all ${
                 periodo.clave === mes.clave ? "bg-accent text-accent-foreground shadow-sm" : "text-muted hover:bg-background hover:text-foreground"
               }`}
             >
@@ -346,7 +346,7 @@ function Origenes({ m }: { m: Metricas }) {
     <div>
       <ul className="space-y-2">
         {m.origenes.map((o) => (
-          <li key={o.origen} className="grid grid-cols-[7.5rem_1fr_4.5rem] items-center gap-3 text-sm">
+          <li key={o.origen} className="grid grid-cols-[6rem_1fr_4.25rem] sm:grid-cols-[7.5rem_1fr_4.5rem] items-center gap-2.5 sm:gap-3 text-xs sm:text-sm">
             <span className="truncate text-foreground">{ETIQUETA_ORIGEN[o.origen]}</span>
             <span className="h-2.5 rounded-full bg-border/40">
               <span className="block h-full rounded-full bg-accent/80" style={{ width: `${(o.visitas / max) * 100}%` }} />

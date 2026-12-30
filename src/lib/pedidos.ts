@@ -18,14 +18,45 @@ export function creadoPorLabel(profile: { username: string } | null) {
   return profile ? `@${profile.username}` : "Sitio web";
 }
 
-export async function getPedidos(estado?: PedidoEstado) {
-  return withRetry(() =>
-    prisma.pedido.findMany({
-      where: estado ? { estado } : undefined,
-      include: { creadoPor: { select: { username: true } }, tomadoPor: tomadoPorSelect },
-      orderBy: { createdAt: "desc" },
-    })
+const PEDIDOS_PAGE_SIZE = 50;
+
+// Estados en los que un pedido se puede tomar. Descartado y Conseguido
+// ya están cerrados: no cuentan como abiertos ni como libres (ERP-04).
+const ESTADOS_TOMABLES: PedidoEstado[] = ["ABIERTO", "EN_BUSQUEDA"];
+
+export function esTomable(p: { estado: string }): boolean {
+  return (ESTADOS_TOMABLES as string[]).includes(p.estado);
+}
+
+export async function getPedidos(estado?: PedidoEstado, page = 1) {
+  const safePage = Math.max(1, page);
+  const where = estado ? { estado } : undefined;
+  // Los contadores se calculan sobre todos los pedidos del filtro, no
+  // solo sobre la página que se muestra.
+  const tomables = estado ? (esTomable({ estado }) ? [estado] : []) : ESTADOS_TOMABLES;
+
+  const [items, total, totalAbiertos, libresParaTomar] = await withRetry(() =>
+    Promise.all([
+      prisma.pedido.findMany({
+        where,
+        include: { creadoPor: { select: { username: true } }, tomadoPor: tomadoPorSelect },
+        orderBy: { createdAt: "desc" },
+        skip: (safePage - 1) * PEDIDOS_PAGE_SIZE,
+        take: PEDIDOS_PAGE_SIZE,
+      }),
+      prisma.pedido.count({ where }),
+      prisma.pedido.count({ where: { estado: { in: tomables } } }),
+      prisma.pedido.count({ where: { estado: { in: tomables }, tomadoPorId: null } }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / PEDIDOS_PAGE_SIZE)),
+    totalAbiertos,
+    libresParaTomar,
+  };
 }
 
 export async function getPedidoById(id: number) {

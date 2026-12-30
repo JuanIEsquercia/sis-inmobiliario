@@ -53,7 +53,7 @@ export function AvisosProvider({ children }: { children: React.ReactNode }) {
     <AvisosContext.Provider value={api}>
       {children}
       <div
-        className="print:hidden pointer-events-none fixed inset-x-4 bottom-4 z-[60] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 sm:bottom-6 sm:items-end"
+        className="print:hidden pointer-events-none fixed inset-x-4 bottom-20 z-[60] flex flex-col items-center gap-2 sm:inset-x-auto sm:right-6 lg:bottom-6 sm:items-end"
       >
         {avisos.map((a) => (
           <div

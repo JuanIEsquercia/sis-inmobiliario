@@ -44,24 +44,40 @@ const budgetInclude = {
 // Listado propio del módulo — funciona como el "historial" de
 // presupuestos que pidió el usuario: quién lo hizo, de qué tipo, sobre
 // qué propiedad (texto libre, nunca exige una Unit cargada).
-export async function getBudgets(query?: string) {
+const BUDGETS_PAGE_SIZE = 50;
+
+export async function getBudgets(query?: string, page = 1) {
+  const safePage = Math.max(1, page);
   const q = query?.trim();
-  return withRetry(() =>
-    prisma.budget.findMany({
-      where: q
-        ? {
-            OR: [
-              { unitDetail: { contains: q, mode: "insensitive" } },
-              { tenantName: { contains: q, mode: "insensitive" } },
-              { buyerName: { contains: q, mode: "insensitive" } },
-              { ownerName: { contains: q, mode: "insensitive" } },
-            ],
-          }
-        : undefined,
-      include: budgetInclude,
-      orderBy: { createdAt: "desc" },
-    })
+  const where = q
+    ? {
+        OR: [
+          { unitDetail: { contains: q, mode: "insensitive" as const } },
+          { tenantName: { contains: q, mode: "insensitive" as const } },
+          { buyerName: { contains: q, mode: "insensitive" as const } },
+          { ownerName: { contains: q, mode: "insensitive" as const } },
+        ],
+      }
+    : undefined;
+
+  const [items, total] = await withRetry(() =>
+    Promise.all([
+      prisma.budget.findMany({
+        where,
+        include: budgetInclude,
+        orderBy: { createdAt: "desc" },
+        skip: (safePage - 1) * BUDGETS_PAGE_SIZE,
+        take: BUDGETS_PAGE_SIZE,
+      }),
+      prisma.budget.count({ where }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / BUDGETS_PAGE_SIZE)),
+  };
 }
 
 export async function getBudgetById(id: number) {

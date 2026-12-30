@@ -163,7 +163,7 @@ export default async function MorosidadPage() {
                   <th>Unidad</th>
                   <th>Inquilino</th>
                   <th>Período</th>
-                  <th>Saldo</th>
+                  <th className="text-right">Saldo</th>
                   <th>Días de mora</th>
                 </tr>
               </thead>
@@ -190,7 +190,7 @@ export default async function MorosidadPage() {
                         {monthNames[p.periodMonth - 1]} {p.periodYear}
                       </Link>
                     </td>
-                    <td className="font-semibold text-foreground whitespace-nowrap">
+                    <td className="text-right font-semibold text-foreground whitespace-nowrap">
                       {p.currency} {fmtMoney(p.saldo)}
                     </td>
                     <td>
@@ -283,8 +283,8 @@ export default async function MorosidadPage() {
                   <th>Código</th>
                   <th>Unidad</th>
                   <th>Inquilino</th>
-                  <th>Meses con mora</th>
-                  <th>Total cargado</th>
+                  <th className="text-right">Meses con mora</th>
+                  <th className="text-right">Total cargado</th>
                 </tr>
               </thead>
               <tbody>
@@ -300,8 +300,8 @@ export default async function MorosidadPage() {
                       </Link>
                     </td>
                     <td className="text-muted">{r.tenantName}</td>
-                    <td className="text-muted">{r.periods}</td>
-                    <td className="font-semibold text-foreground whitespace-nowrap">
+                    <td className="text-right text-muted">{r.periods}</td>
+                    <td className="text-right font-semibold text-foreground whitespace-nowrap">
                       {r.currency} {fmtMoney(r.total)}
                     </td>
                   </tr>

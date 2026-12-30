@@ -175,6 +175,42 @@ body {
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  /* Estilos unificados para tablas del backoffice (dentro de @layer components
+     para que utilidades como text-right, px-3 o align-top puedan sobreescribir). */
+  .bo-table {
+    width: 100%;
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    border-collapse: collapse;
+  }
+  .bo-table thead tr {
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
+    background: color-mix(in srgb, var(--background) 65%, transparent);
+    text-align: left;
+    font-size: 0.6875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: var(--muted);
+  }
+  .bo-table th {
+    padding: 0.85rem 1rem;
+    white-space: nowrap;
+  }
+  .bo-table tbody tr {
+    border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+    transition: background-color 0.15s ease;
+  }
+  .bo-table tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .bo-table tbody tr:hover {
+    background: color-mix(in srgb, var(--background) 55%, transparent);
+  }
+  .bo-table td {
+    padding: 0.85rem 1rem;
+  }
 }
 
 /* Scrollbars finos y estéticos para todo el sistema */
@@ -265,39 +301,19 @@ dialog::backdrop {
   padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
 }
 
-/* Estilos unificados para tablas del backoffice */
-.bo-table {
-  width: 100%;
-  font-size: 0.875rem;
-  font-variant-numeric: tabular-nums;
-  border-collapse: collapse;
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
-.bo-table thead tr {
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
-  background: color-mix(in srgb, var(--background) 65%, transparent);
-  text-align: left;
-  font-size: 0.6875rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-.bo-table th {
-  padding: 0.85rem 1rem;
-  white-space: nowrap;
-}
-.bo-table tbody tr {
-  border-bottom: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
-  transition: background-color 0.15s ease;
-}
-.bo-table tbody tr:last-child {
-  border-bottom: 0;
-}
-.bo-table tbody tr:hover {
-  background: color-mix(in srgb, var(--background) 45%, transparent);
-}
-.bo-table td {
-  padding: 0.85rem 1rem;
+
+.animate-fadeIn {
+  animation: fadeIn 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 /* ---------------------------------------------------------------
@@ -382,9 +398,10 @@ form[data-pendiente] [type="submit"],
 
    Las clases son las que crea el propio button.js de Kommo: la cápsula
    del botón flotante y el panel de chat cuando está abierto. Van con
-   !important porque el widget escribe sus estilos en línea. 768px es el
-   `md` de Tailwind, el mismo corte que usa el resto del sitio. */
-@media (max-width: 767px) {
+   !important porque el widget escribe sus estilos en línea. 1024px es el
+   `lg` de Tailwind, el mismo corte que usa CrmChatButton: en celular y
+   tablet vertical el chat tapaba contenido. */
+@media (max-width: 1023px) {
   .amo-button-holder,
   .amo-livechat-first-container {
     display: none !important;

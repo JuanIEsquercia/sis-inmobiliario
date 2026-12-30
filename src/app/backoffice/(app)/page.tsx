@@ -418,7 +418,7 @@ export default async function BackofficeDashboard() {
                     <th>Propiedad</th>
                     <th>Detalle</th>
                     <th>Vencimiento</th>
-                    <th>Monto</th>
+                    <th className="text-right">Monto</th>
                     <th />
                   </tr>
                 </thead>
@@ -444,7 +444,7 @@ export default async function BackofficeDashboard() {
                             {fmtDate.format(item.dueDate)}
                           </span>
                         </td>
-                        <td className="font-semibold text-foreground whitespace-nowrap">
+                        <td className="text-right font-semibold text-foreground whitespace-nowrap">
                           {item.currency} {fmtMoney(item.amount)}
                         </td>
                         <td className="text-right whitespace-nowrap">

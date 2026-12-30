@@ -4,6 +4,9 @@ import { paymentTotal, paymentBreakdown } from "@/lib/alquileres";
 import type { CashMovementSource, CommissionSchemeType } from "@/generated/prisma/client";
 import type { RepartoSchemeInfo } from "@/components/backoffice/RepartoPreview";
 
+// Filas por página en las listas de Caja (ver PaginationBar).
+const CAJA_PAGE_SIZE = 50;
+
 export async function getExpenseCategories() {
   return withRetry(() => prisma.expenseCategory.findMany({ orderBy: [{ type: "asc" }, { name: "asc" }] }));
 }
@@ -230,18 +233,42 @@ export function agentLabel(agent: { firstName: string | null; lastName: string |
 }
 
 export async function getCashMovements(
-  filters?: { source?: CashMovementSource },
+  filters?: { source?: CashMovementSource; page?: number },
   agentId: string | null = null
 ) {
-  return withRetry(() =>
-    prisma.cashMovement.findMany({
-      where: {
-        AND: [filters?.source ? { source: filters.source } : {}, cashMovementOwnerWhere(agentId)],
-      },
-      orderBy: { occurredAt: "desc" },
-      take: 200,
-    })
+  const safePage = Math.max(1, filters?.page ?? 1);
+  const where = {
+    AND: [filters?.source ? { source: filters.source } : {}, cashMovementOwnerWhere(agentId)],
+  };
+
+  const [items, total, groupedTotals] = await withRetry(() =>
+    Promise.all([
+      prisma.cashMovement.findMany({
+        where,
+        orderBy: { occurredAt: "desc" },
+        skip: (safePage - 1) * CAJA_PAGE_SIZE,
+        take: CAJA_PAGE_SIZE,
+      }),
+      prisma.cashMovement.count({ where }),
+      prisma.cashMovement.groupBy({
+        by: ["currency"],
+        where,
+        _sum: { amount: true },
+      }),
+    ])
   );
+
+  const totalsByCurrency = new Map<string, number>();
+  for (const g of groupedTotals) {
+    totalsByCurrency.set(g.currency, Number(g._sum.amount ?? 0));
+  }
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / CAJA_PAGE_SIZE)),
+    totalsByCurrency,
+  };
 }
 
 // Totales agrupados por fuente y moneda — nunca se suma ARS con USD.
@@ -299,7 +326,8 @@ function cashMovementOwnerWhere(agentId: string | null) {
   };
 }
 
-export async function getSales(query?: string, agentId: string | null = null) {
+export async function getSales(query?: string, agentId: string | null = null, page = 1) {
+  const safePage = Math.max(1, page);
   const q = query?.trim();
   const busqueda = q
     ? {
@@ -313,16 +341,26 @@ export async function getSales(query?: string, agentId: string | null = null) {
         ],
       }
     : {};
+  const where = { AND: [busqueda, saleOwnerWhere(agentId)] };
 
-  return withRetry(() =>
-    prisma.sale.findMany({
-      // AND de los dos filtros: la búsqueda no puede ampliar el alcance
-      // (dos OR sueltos en el mismo where se pisarían).
-      where: { AND: [busqueda, saleOwnerWhere(agentId)] },
-      include: { unit: true, seller: true, buyer: true, vendedorAgent: true, captadorAgent: true },
-      orderBy: { closedAt: "desc" },
-    })
+  const [items, total] = await withRetry(() =>
+    Promise.all([
+      prisma.sale.findMany({
+        where,
+        include: { unit: true, seller: true, buyer: true, vendedorAgent: true, captadorAgent: true },
+        orderBy: { closedAt: "desc" },
+        skip: (safePage - 1) * CAJA_PAGE_SIZE,
+        take: CAJA_PAGE_SIZE,
+      }),
+      prisma.sale.count({ where }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / CAJA_PAGE_SIZE)),
+  };
 }
 
 // findFirst y no findUnique: hay que combinar el id con el filtro de
@@ -346,7 +384,8 @@ export async function getSaleById(id: number, agentId: string | null = null) {
   );
 }
 
-export async function getAppraisals(query?: string, agentId: string | null = null) {
+export async function getAppraisals(query?: string, agentId: string | null = null, page = 1) {
+  const safePage = Math.max(1, page);
   const q = query?.trim();
   const busqueda = q
     ? {
@@ -356,14 +395,26 @@ export async function getAppraisals(query?: string, agentId: string | null = nul
         ],
       }
     : {};
+  const where = { AND: [busqueda, appraisalOwnerWhere(agentId)] };
 
-  return withRetry(() =>
-    prisma.appraisal.findMany({
-      where: { AND: [busqueda, appraisalOwnerWhere(agentId)] },
-      include: { unit: true, vendedorAgent: true, cashMovement: true },
-      orderBy: { completedAt: "desc" },
-    })
+  const [items, total] = await withRetry(() =>
+    Promise.all([
+      prisma.appraisal.findMany({
+        where,
+        include: { unit: true, vendedorAgent: true, cashMovement: true },
+        orderBy: { completedAt: "desc" },
+        skip: (safePage - 1) * CAJA_PAGE_SIZE,
+        take: CAJA_PAGE_SIZE,
+      }),
+      prisma.appraisal.count({ where }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / CAJA_PAGE_SIZE)),
+  };
 }
 
 export async function getAppraisalById(id: number, agentId: string | null = null) {
@@ -383,27 +434,40 @@ export async function getAppraisalById(id: number, agentId: string | null = null
 // select acotado y tope de 200 (mismo criterio que getCashMovements)
 // queda en una fracción, y el detalle completo sigue
 // estando en getRentalCommissionById cuando se abre una.
-export async function getRentalCommissions(agentId: string | null = null) {
-  return withRetry(() =>
-    prisma.rentalCommission.findMany({
-      where: rentalCommissionOwnerWhere(agentId),
-      include: {
-        contract: {
-          select: {
-            id: true,
-            unit: { select: { propertyCode: true, address: true } },
-            tenant: { select: { firstName: true, lastName: true } },
+export async function getRentalCommissions(agentId: string | null = null, page = 1) {
+  const safePage = Math.max(1, page);
+  const where = rentalCommissionOwnerWhere(agentId);
+
+  const [items, total] = await withRetry(() =>
+    Promise.all([
+      prisma.rentalCommission.findMany({
+        where,
+        include: {
+          contract: {
+            select: {
+              id: true,
+              unit: { select: { propertyCode: true, address: true } },
+              tenant: { select: { firstName: true, lastName: true } },
+            },
           },
+          vendedorAgent: { select: { firstName: true, lastName: true } },
+          captadorAgent: { select: { firstName: true, lastName: true } },
+          cashMovement: { select: { id: true } },
+          installments: { select: { id: true, status: true, numeroCuota: true, totalCuotas: true }, orderBy: { numeroCuota: "asc" } },
         },
-        vendedorAgent: { select: { firstName: true, lastName: true } },
-        captadorAgent: { select: { firstName: true, lastName: true } },
-        cashMovement: { select: { id: true } },
-        installments: { select: { id: true, status: true, numeroCuota: true, totalCuotas: true }, orderBy: { numeroCuota: "asc" } },
-      },
-      orderBy: { earnedAt: "desc" },
-      take: 200,
-    })
+        orderBy: { earnedAt: "desc" },
+        skip: (safePage - 1) * CAJA_PAGE_SIZE,
+        take: CAJA_PAGE_SIZE,
+      }),
+      prisma.rentalCommission.count({ where }),
+    ])
   );
+
+  return {
+    items,
+    total,
+    totalPages: Math.max(1, Math.ceil(total / CAJA_PAGE_SIZE)),
+  };
 }
 
 export async function getRentalCommissionById(id: number, agentId: string | null = null) {

@@ -4,15 +4,18 @@ import { getUnits } from "@/lib/alquileres";
 import { SearchField } from "@/components/backoffice/SearchField";
 import { ResponsiveDataGrid } from "@/components/backoffice/ResponsiveDataGrid";
 import { MobileDetailModal, DetailRow } from "@/components/backoffice/MobileDetailModal";
+import { PaginationBar } from "@/components/backoffice/PaginationBar";
 
 interface PageProps {
-  searchParams: Promise<{ q?: string }>;
+  searchParams: Promise<{ q?: string; page?: string }>;
 }
 
 export default async function HistorialPage({ searchParams }: PageProps) {
   const profile = await requirePermission("historial.ver");
-  const { q } = await searchParams;
-  const units = await getUnits(q);
+  const sp = await searchParams;
+  const q = sp.q;
+  const page = Number(sp.page) || 1;
+  const { items: units, total, totalPages } = await getUnits(q, page);
 
   return (
     <div className="space-y-6">
@@ -118,9 +121,9 @@ export default async function HistorialPage({ searchParams }: PageProps) {
               <tr>
                 <th>Código</th>
                 <th>Dirección</th>
-                <th>Contratos</th>
-                <th>Ventas</th>
-                <th>Tasaciones</th>
+                <th className="text-right">Contratos</th>
+                <th className="text-right">Ventas</th>
+                <th className="text-right">Tasaciones</th>
               </tr>
             </thead>
             <tbody>
@@ -138,15 +141,17 @@ export default async function HistorialPage({ searchParams }: PageProps) {
                       </span>
                     )}
                   </td>
-                  <td className="text-muted">{u._count.contracts}</td>
-                  <td className="text-muted">{u._count.sales}</td>
-                  <td className="text-muted">{u._count.appraisals}</td>
+                  <td className="text-right text-muted">{u._count.contracts}</td>
+                  <td className="text-right text-muted">{u._count.sales}</td>
+                  <td className="text-right text-muted">{u._count.appraisals}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         }
       />
+
+      <PaginationBar page={page} totalPages={totalPages} total={total} params={{ q }} />
     </div>
   );
 }
